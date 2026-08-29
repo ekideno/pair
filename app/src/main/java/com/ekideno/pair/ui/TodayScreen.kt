@@ -27,7 +27,6 @@ import com.ekideno.pair.domain.LessonSnapshot
 import com.ekideno.pair.domain.LessonState
 import com.ekideno.pair.domain.ScheduleManager
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -36,8 +35,7 @@ private val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
 fun TodayScreen(
-    viewModel: ScheduleViewModel,
-    onEditLesson: (Long) -> Unit
+    viewModel: ScheduleViewModel
 ) {
     val state by viewModel.uiState.collectAsState()
     val today = state.today
@@ -100,17 +98,13 @@ fun TodayScreen(
 
                 items(dayLessons, key = { it.id }) { lesson ->
                     val current = isCurrent(state.snapshot, lesson)
-                    val prefix = when {
-                        current -> "→"
-                        isDone(state.snapshot, lesson) -> "✓"
-                        else -> null
-                    }
                     LessonRow(
                         lesson = lesson,
-                        statusPrefix = prefix,
                         accent = if (current) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
-                        onClick = { onEditLesson(lesson.id) }
+                        dimmed = !current,
+                        showPulse = current,
+                        onClick = null
                     )
                 }
             }
@@ -120,13 +114,6 @@ fun TodayScreen(
 
 private fun isCurrent(s: LessonSnapshot, lesson: Lesson): Boolean =
     s.state == LessonState.CURRENT_LESSON && s.currentLesson?.id == lesson.id
-
-private fun isDone(s: LessonSnapshot, lesson: Lesson): Boolean {
-    val now = LocalTime.now()
-    return !lesson.endTime.isAfter(now) ||
-        (s.state == LessonState.CURRENT_LESSON && s.currentLesson != null &&
-            lesson.startTime.isBefore(s.currentLesson.startTime))
-}
 
 @Composable
 private fun CurrentLessonCard(lesson: Lesson, snapshot: LessonSnapshot) {

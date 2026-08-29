@@ -5,7 +5,9 @@ import com.ekideno.pair.data.model.LessonType
 import com.ekideno.pair.data.model.WeekType
 import com.ekideno.pair.domain.LessonState
 import com.ekideno.pair.domain.ScheduleManager
+import com.ekideno.pair.domain.TimelineSegmentKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalTime
@@ -63,6 +65,68 @@ class ScheduleManagerTest {
         val snap = ScheduleManager.snapshot(lessons, LocalTime.of(11, 50))
         assertEquals(LessonState.FINISHED, snap.state)
         assertEquals("Базы данных", snap.nextLesson?.subject)
+    }
+
+    @Test
+    fun `gap between lessons is a break with progress`() {
+        // 10:05 -> 5 of 10 minutes of the break between Математика and Программирование
+        val snap = ScheduleManager.snapshot(lessons, LocalTime.of(10, 5))
+        assertEquals(LessonState.FINISHED, snap.state)
+        assertTrue(snap.inBreak)
+        assertEquals("Математика", snap.prevLesson?.subject)
+        assertEquals("Программирование", snap.nextLesson?.subject)
+        assertEquals(0.5f, snap.breakProgress, 0.01f)
+        assertEquals(5L, snap.minutesUntilNext)
+    }
+
+    @Test
+    fun `break progress is 0 at break start and 1 at break end`() {
+        val atStart = ScheduleManager.snapshot(lessons, LocalTime.of(10, 0))
+        assertTrue(atStart.inBreak)
+        assertEquals(0f, atStart.breakProgress, 0.01f)
+
+        // at 10:10 the next lesson already started
+        val atEnd = ScheduleManager.snapshot(lessons, LocalTime.of(10, 10))
+        assertEquals(LessonState.CURRENT_LESSON, atEnd.state)
+        assertFalse(atEnd.inBreak)
+    }
+
+    @Test
+    fun `not in break before first lesson`() {
+        val snap = ScheduleManager.snapshot(lessons, LocalTime.of(8, 0))
+        assertEquals(LessonState.BEFORE_LESSON, snap.state)
+        assertFalse(snap.inBreak)
+    }
+
+    @Test
+    fun `day timeline alternates lessons and breaks`() {
+        val timeline = ScheduleManager.buildDayTimeline(lessons, LocalTime.of(10, 5))
+        assertEquals(5, timeline.segments.size)
+
+        assertEquals(TimelineSegmentKind.LESSON, timeline.segments[0].kind)
+        assertEquals("Математика", timeline.segments[0].lesson?.subject)
+
+        assertEquals(TimelineSegmentKind.BREAK, timeline.segments[1].kind)
+        assertEquals(LocalTime.of(10, 0), timeline.segments[1].start)
+        assertEquals(LocalTime.of(10, 10), timeline.segments[1].end)
+
+        assertEquals(TimelineSegmentKind.LESSON, timeline.segments[2].kind)
+        assertEquals("Программирование", timeline.segments[2].lesson?.subject)
+
+        assertEquals(TimelineSegmentKind.BREAK, timeline.segments[3].kind)
+        assertEquals(LocalTime.of(11, 40), timeline.segments[3].start)
+        assertEquals(LocalTime.of(12, 0), timeline.segments[3].end)
+
+        assertEquals(TimelineSegmentKind.LESSON, timeline.segments[4].kind)
+        assertEquals("Базы данных", timeline.segments[4].lesson?.subject)
+    }
+
+    @Test
+    fun `day timeline progress and current segment`() {
+        // day runs 08:30 -> 13:30 (300 min); at 10:05 elapsed 95 min -> 0.3167
+        val timeline = ScheduleManager.buildDayTimeline(lessons, LocalTime.of(10, 5))
+        assertEquals(0.3166f, timeline.progress(), 0.01f)
+        assertEquals(TimelineSegmentKind.BREAK, timeline.currentSegment()?.kind)
     }
 
     @Test

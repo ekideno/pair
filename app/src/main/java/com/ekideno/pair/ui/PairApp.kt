@@ -6,11 +6,23 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,25 +40,33 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ekideno.pair.R
 import kotlinx.coroutines.launch
 
 private enum class Tab(val index: Int) {
     TODAY(0), WEEK(1)
+}
+
+private sealed interface AppScreen {
+    data object Main : AppScreen
+    data class Edit(val lessonId: Long, val duplicateOf: Long = 0L, val session: Int = 0) : AppScreen
+    data object Settings : AppScreen
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,12 +76,22 @@ fun PairApp(viewModel: ScheduleViewModel = viewModel()) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    var editing by remember { mutableStateOf<Pair<Long, Long>?>(null) }
-    var showSettings by remember { mutableStateOf(false) }
-    var editSession by remember { mutableStateOf(0) }
+    var screen by remember { mutableStateOf<AppScreen>(AppScreen.Main) }
+    var editSession by remember { mutableIntStateOf(0) }
 
     val pagerState = rememberPagerState(pageCount = { Tab.entries.size })
     var currentTab by remember { mutableStateOf(Tab.TODAY) }
+
+    fun openEditor(lessonId: Long, duplicateOf: Long = 0L) {
+        editSession++
+        screen = AppScreen.Edit(lessonId, duplicateOf, editSession)
+    }
+
+    // System back (and predictive-back gesture) leaves Editor/Settings and
+    // returns to the main screen; the overlay AnimatedContent handles the exit.
+    BackHandler(enabled = screen != AppScreen.Main) {
+        screen = AppScreen.Main
+    }
 
     // Notifications permission
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -106,49 +136,98 @@ fun PairApp(viewModel: ScheduleViewModel = viewModel()) {
         }
     }
 
-    fun openEditor(lessonId: Long, duplicateOf: Long = 0L) {
-        editing = Pair(lessonId, duplicateOf)
-        editSession++
-    }
-
-    val editingPair = editing
-    if (editingPair != null) {
-        BackHandler { editing = null }
-        val editViewModel = viewModel<LessonEditViewModel>(
-            key = "edit-$editSession",
-            factory = LessonEditViewModel.factory(editingPair.first, editingPair.second)
+    Box(Modifier.fillMaxSize()) {
+        MainScaffold(
+            viewModel = viewModel,
+            currentTab = currentTab,
+            pagerState = pagerState,
+            snackbarHostState = snackbarHostState,
+            onSelectTab = { tab ->
+                scope.launch {
+                    pagerState.animateScrollToPage(
+                        page = tab.index,
+                        animationSpec = SpringSpec(stiffness = Spring.StiffnessMediumLow)
+                    )
+                }
+            },
+            onAddLesson = { openEditor(0L) },
+            onOpenSettings = { screen = AppScreen.Settings },
+            onEditLesson = { id -> openEditor(id) }
         )
-        LessonEditScreen(
-            viewModel = editViewModel,
-            onDone = { editing = null },
-            onReschedule = {
-                com.ekideno.pair.receiver.ScheduleSync.sync(context)
+
+        AnimatedContent(
+            targetState = screen,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = {
+                (fadeIn(tween(200)) togetherWith fadeOut(tween(200)))
+            },
+            label = "detailScreen"
+        ) { target ->
+            when (target) {
+                AppScreen.Main -> Box(Modifier.fillMaxSize())
+
+                is AppScreen.Edit -> {
+                    val editViewModel = viewModel<LessonEditViewModel>(
+                        key = "edit-${target.session}",
+                        factory = LessonEditViewModel.factory(target.lessonId, target.duplicateOf)
+                    )
+                    LessonEditScreen(
+                        viewModel = editViewModel,
+                        onDone = { screen = AppScreen.Main },
+                        onReschedule = {
+                            com.ekideno.pair.receiver.ScheduleSync.sync(context)
+                        }
+                    )
+                }
+
+                AppScreen.Settings -> SettingsScreen(
+                    onBack = { screen = AppScreen.Main },
+                    onExport = { exportLauncher.launch("schedule.json") },
+                    onImport = { importLauncher.launch(arrayOf("application/json", "text/*")) }
+                )
             }
-        )
-        return
+        }
     }
+}
 
-    if (showSettings) {
-        BackHandler { showSettings = false }
-        SettingsScreen(
-            onBack = { showSettings = false },
-            onExport = { exportLauncher.launch("schedule.json") },
-            onImport = { importLauncher.launch(arrayOf("application/json", "text/*")) }
-        )
-        return
-    }
-
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MainScaffold(
+    viewModel: ScheduleViewModel,
+    currentTab: Tab,
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    snackbarHostState: SnackbarHostState,
+    onSelectTab: (Tab) -> Unit,
+    onAddLesson: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onEditLesson: (Long) -> Unit
+) {
+    val onHaptic = rememberHapticConfirm()
+    val onHapticAdd = rememberHaptic(android.view.HapticFeedbackConstants.TOGGLE_ON)
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Pair") },
+                title = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_logo),
+                        contentDescription = "Pair",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(width = 15.dp, height = 23.dp)
+                    )
+                },
                 actions = {
                     if (currentTab == Tab.WEEK) {
-                        IconButton(onClick = { openEditor(0L) }) {
+                        IconButton(onClick = {
+                            onHapticAdd()
+                            onAddLesson()
+                        }) {
                             Icon(Icons.Filled.Add, contentDescription = "Добавить пару")
                         }
                     }
-                    IconButton(onClick = { showSettings = true }) {
+                    IconButton(onClick = {
+                        onHaptic()
+                        onOpenSettings()
+                    }) {
                         Icon(Icons.Filled.Settings, contentDescription = "Настройки")
                     }
                 }
@@ -158,7 +237,8 @@ fun PairApp(viewModel: ScheduleViewModel = viewModel()) {
             AppBottomBar(
                 currentTab = currentTab,
                 onSelectTab = { tab ->
-                    scope.launch { pagerState.animateScrollToPage(tab.index) }
+                    onHaptic()
+                    onSelectTab(tab)
                 }
             )
         },
@@ -171,12 +251,11 @@ fun PairApp(viewModel: ScheduleViewModel = viewModel()) {
             ) { page ->
                 when (Tab.entries[page]) {
                     Tab.TODAY -> TodayScreen(
-                        viewModel = viewModel,
-                        onEditLesson = { id -> openEditor(id) }
+                        viewModel = viewModel
                     )
                     Tab.WEEK -> WeekScreen(
                         viewModel = viewModel,
-                        onEditLesson = { id -> openEditor(id) }
+                        onEditLesson = onEditLesson
                     )
                 }
             }
@@ -192,7 +271,7 @@ private fun AppBottomBar(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         shape = RoundedCornerShape(32.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -229,21 +308,24 @@ private fun TabItem(
     modifier: Modifier = Modifier,
     icon: @Composable () -> Unit
 ) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer
         else MaterialTheme.colorScheme.surfaceContainerHigh,
+        label = "tabContainer"
+    )
+    Box(
         modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(containerColor)
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                onClick = onClick
+            )
+            .padding(vertical = 16.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            icon()
-        }
+        icon()
     }
 }
 

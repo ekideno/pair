@@ -45,6 +45,7 @@ fun LessonEditScreen(
     onReschedule: () -> Unit
 ) {
     val form by viewModel.formState.collectAsState()
+    val onHaptic = rememberHapticConfirm()
 
     Scaffold(
         topBar = {
@@ -122,6 +123,7 @@ fun LessonEditScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     onClick = {
+                        onHaptic()
                         viewModel.save {
                             onReschedule()
                             onDone()
@@ -135,6 +137,7 @@ fun LessonEditScreen(
                 if (viewModel.isEditing) {
                     OutlinedButton(
                         onClick = {
+                            onHaptic()
                             viewModel.delete {
                                 onReschedule()
                                 onDone()

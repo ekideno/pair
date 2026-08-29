@@ -24,12 +24,11 @@ object ScheduleAlarmScheduler {
 
         val transitions = ScheduleManager.nextTransitions(lessons, now).toMutableList()
 
-        // Per-minute refresh while a lesson is active, so the Live Update's
-        // remaining time counts down instead of freezing at the posted value.
+        // Per-minute refresh while a lesson or a break is active, so the Live
+        // Update's remaining time counts down instead of freezing at the posted value.
         val dayLessons = ScheduleManager.lessonsForDay(lessons, now.toLocalDate())
-        if (ScheduleManager.snapshot(dayLessons, now.toLocalTime()).state ==
-            com.ekideno.pair.domain.LessonState.CURRENT_LESSON
-        ) {
+        val snapshot = ScheduleManager.snapshot(dayLessons, now.toLocalTime())
+        if (snapshot.state == com.ekideno.pair.domain.LessonState.CURRENT_LESSON || snapshot.inBreak) {
             transitions.add(now.plusMinutes(1))
         }
 

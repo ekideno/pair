@@ -1,5 +1,11 @@
 package com.ekideno.pair.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -10,15 +16,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ekideno.pair.data.model.Lesson
@@ -33,13 +43,24 @@ fun LessonRow(
     modifier: Modifier = Modifier,
     accent: Color = MaterialTheme.colorScheme.primary,
     statusPrefix: String? = null,
-    onClick: () -> Unit,
+    dimmed: Boolean = false,
+    showPulse: Boolean = false,
+    onClick: (() -> Unit)? = null,
     onLongClick: () -> Unit = {}
 ) {
+    val dimAlpha = if (dimmed) 0.42f else 1f
+    val onTap = rememberHaptic(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+    val rowModifier = if (onClick != null) {
+        modifier.fillMaxWidth().combinedClickable(
+            onClick = { onTap(); onClick() },
+            onLongClick = onLongClick
+        )
+    } else {
+        modifier.fillMaxWidth()
+    }
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+        modifier = rowModifier
+            .alpha(dimAlpha)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -65,7 +86,9 @@ fun LessonRow(
                 Text(
                     text = lesson.subject,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onSurface
                 )
             }
             val meta = listOfNotNull(
@@ -79,6 +102,49 @@ fun LessonRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        if (showPulse) {
+            PulsingDot()
+        }
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (dimmed) 0.25f else 0.4f)
+    )
+}
+
+/**
+ * Animated Material 3 accent shape: a continuously pulsing dot that draws the eye
+ * to the currently running lesson.
+ */
+@Composable
+private fun PulsingDot() {
+    val transition = rememberInfiniteTransition(label = "pulse")
+    val scale by transition.animateFloat(
+        initialValue = 0.7f,
+        targetValue = 1.25f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseScale"
+    )
+    val alpha by transition.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseAlpha"
+    )
+    Box(
+        modifier = Modifier
+            .padding(start = 12.dp)
+            .size(12.dp)
+            .graphicsLayer {
+                this.scaleX = scale
+                this.scaleY = scale
+                this.alpha = alpha
+            }
+            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+    )
 }

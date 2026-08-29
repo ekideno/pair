@@ -14,13 +14,44 @@ enum class LessonState {
     NEXT_LESSON
 }
 
+enum class TimelineSegmentKind { LESSON, BREAK }
+
+data class TimelineSegment(
+    val kind: TimelineSegmentKind,
+    val start: LocalTime,
+    val end: LocalTime,
+    val lesson: Lesson? = null
+) {
+    val isLesson: Boolean get() = kind == TimelineSegmentKind.LESSON
+}
+
+data class DayTimeline(
+    val start: LocalTime,
+    val end: LocalTime,
+    val now: LocalTime,
+    val segments: List<TimelineSegment> = emptyList()
+) {
+    fun progress(): Float {
+        val total = Duration.between(start, end).toMillis()
+        if (total <= 0) return 0f
+        val elapsed = Duration.between(start, now.coerceIn(start, end)).toMillis()
+        return (elapsed / total.toFloat()).coerceIn(0f, 1f)
+    }
+
+    fun currentSegment(): TimelineSegment? =
+        segments.firstOrNull { !now.isBefore(it.start) && now.isBefore(it.end) }
+}
+
 data class LessonSnapshot(
     val state: LessonState,
     val currentLesson: Lesson?,
     val nextLesson: Lesson?,
     val progress: Float,
     val minutesRemaining: Long,
-    val minutesUntilNext: Long
+    val minutesUntilNext: Long,
+    val inBreak: Boolean = false,
+    val prevLesson: Lesson? = null,
+    val breakProgress: Float = 0f
 ) {
     companion object {
         fun empty() = LessonSnapshot(
@@ -100,13 +131,24 @@ object ScheduleManager {
         // Gap between lessons: find the next lesson starting after now
         val upcoming = sorted.firstOrNull { it.startTime.isAfter(now) }
         if (upcoming != null) {
+            val prev = sorted.lastOrNull { !it.endTime.isAfter(now) }
+            val breakProgress = if (prev != null) {
+                val breakDuration = Duration.between(prev.endTime, upcoming.startTime)
+                if (breakDuration.isZero) 1f else {
+                    (Duration.between(prev.endTime, now).toMillis() / breakDuration.toMillis().toFloat())
+                        .coerceIn(0f, 1f)
+                }
+            } else 0f
             return LessonSnapshot(
                 state = LessonState.FINISHED,
                 currentLesson = null,
                 nextLesson = upcoming,
                 progress = 0f,
                 minutesRemaining = 0,
-                minutesUntilNext = ceilMinute(Duration.between(now, upcoming.startTime))
+                minutesUntilNext = ceilMinute(Duration.between(now, upcoming.startTime)),
+                inBreak = prev != null,
+                prevLesson = prev,
+                breakProgress = breakProgress
             )
         }
 
@@ -146,5 +188,33 @@ object ScheduleManager {
             if (end.isAfter(now)) results.add(end)
         }
         return results.distinct().sorted()
+    }
+
+    /**
+     * Builds the day timeline: alternating lesson and break segments between the
+     * first and the last lesson of the day. Break duration equals the actual gap
+     * between consecutive lessons.
+     */
+    fun buildDayTimeline(dayLessons: List<Lesson>, now: LocalTime): DayTimeline {
+        val lessons = dayLessons
+            .filter { !it.isMultiDay }
+            .sortedBy { it.startTime }
+        if (lessons.isEmpty()) return DayTimeline(now, now, now, emptyList())
+
+        val first = lessons.first()
+        val last = lessons.last()
+        val segments = mutableListOf<TimelineSegment>()
+        lessons.forEachIndexed { index, lesson ->
+            segments.add(
+                TimelineSegment(TimelineSegmentKind.LESSON, lesson.startTime, lesson.endTime, lesson)
+            )
+            val next = lessons.getOrNull(index + 1) ?: return@forEachIndexed
+            if (next.startTime.isAfter(lesson.endTime)) {
+                segments.add(
+                    TimelineSegment(TimelineSegmentKind.BREAK, lesson.endTime, next.startTime)
+                )
+            }
+        }
+        return DayTimeline(first.startTime, last.endTime, now, segments)
     }
 }
