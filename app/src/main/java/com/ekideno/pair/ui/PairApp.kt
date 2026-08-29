@@ -58,6 +58,7 @@ fun PairApp(viewModel: ScheduleViewModel = viewModel()) {
 
     var editing by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     var showSettings by remember { mutableStateOf(false) }
+    var editSession by remember { mutableStateOf(0) }
 
     val pagerState = rememberPagerState(pageCount = { Tab.entries.size })
     var currentTab by remember { mutableStateOf(Tab.TODAY) }
@@ -107,12 +108,14 @@ fun PairApp(viewModel: ScheduleViewModel = viewModel()) {
 
     fun openEditor(lessonId: Long, duplicateOf: Long = 0L) {
         editing = Pair(lessonId, duplicateOf)
+        editSession++
     }
 
     val editingPair = editing
     if (editingPair != null) {
         BackHandler { editing = null }
         val editViewModel = viewModel<LessonEditViewModel>(
+            key = "edit-$editSession",
             factory = LessonEditViewModel.factory(editingPair.first, editingPair.second)
         )
         LessonEditScreen(
