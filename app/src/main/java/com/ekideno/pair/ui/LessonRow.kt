@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -67,28 +66,7 @@ fun LessonRow(
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .height(40.dp)
-                .background(accent, RoundedCornerShape(3.dp))
-                .padding(end = 10.dp)
-        )
-        if (pairNumber != null) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .background(accent.copy(alpha = 0.16f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = pairNumber.toString(),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = accent
-                )
-            }
-        }
+        TimelineColumn(lesson, pairNumber, accent)
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -135,6 +113,43 @@ fun LessonRow(
     HorizontalDivider(
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (dimmed) 0.25f else 0.4f)
     )
+}
+
+@Composable
+private fun TimelineColumn(lesson: Lesson, pairNumber: Int?, accent: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = timeFmt.format(lesson.startTime),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            pairNumber?.let {
+                Text(
+                    text = it.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = accent,
+                    modifier = Modifier
+                        .padding(end = 6.dp)
+                        .width(16.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(32.dp)
+                    .background(accent, RoundedCornerShape(3.dp))
+            )
+        }
+        Text(
+            text = timeFmt.format(lesson.endTime),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+    }
 }
 
 /**
