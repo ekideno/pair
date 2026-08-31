@@ -72,7 +72,10 @@ fun LessonRow(
                 .weight(1f)
                 .padding(start = 12.dp)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 statusPrefix?.let {
                     Text(
                         text = it,
@@ -87,6 +90,16 @@ fun LessonRow(
                     color = if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant
                     else MaterialTheme.colorScheme.onSurface
                 )
+                if (lesson.type.label.isNotBlank()) {
+                    Text(
+                        text = lesson.type.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = accent,
+                        modifier = Modifier
+                            .background(accent.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
             }
             val meta = listOfNotNull(
                 lesson.room?.let { "Ауд. $it" },
