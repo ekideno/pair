@@ -72,17 +72,6 @@ fun LessonRow(
                 .weight(1f)
                 .padding(start = 12.dp)
         ) {
-            if (lesson.type.label.isNotBlank()) {
-                Text(
-                    text = lesson.type.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = accent,
-                    modifier = Modifier
-                        .background(accent.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                        .padding(bottom = 4.dp)
-                )
-            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -103,6 +92,7 @@ fun LessonRow(
                 )
             }
             val meta = listOfNotNull(
+                lesson.type.label,
                 lesson.room?.let { "Ауд. $it" },
                 lesson.teacher
             ).joinToString(" · ")
