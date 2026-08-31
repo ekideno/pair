@@ -6,10 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
+import android.content.res.Configuration
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
@@ -17,15 +14,22 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.ekideno.pair.MainActivity
 import com.ekideno.pair.R
+import com.ekideno.pair.ScheduleApplication
 import com.ekideno.pair.data.model.Lesson
+import com.ekideno.pair.data.prefs.AppearancePrefs
 import com.ekideno.pair.data.prefs.NotificationViewMode
+import com.ekideno.pair.data.prefs.SegmentsStyle
 import com.ekideno.pair.data.prefs.UserPrefs
 import com.ekideno.pair.domain.DayTimeline
 import com.ekideno.pair.domain.LessonSnapshot
 import com.ekideno.pair.domain.LessonState
 import com.ekideno.pair.domain.ScheduleManager
+import com.ekideno.pair.domain.TimelineSegment
 import com.ekideno.pair.domain.TimelineSegmentKind
 import com.ekideno.pair.receiver.ScheduleAlarmReceiver
+import com.ekideno.pair.ui.theme.ThemeColorCache
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import java.time.Duration
 import java.time.LocalTime
 import java.time.ZoneId
@@ -34,8 +38,11 @@ import java.time.format.DateTimeFormatter
 object ScheduleNotificationManager {
 
     const val CHANNEL_ID = "pair_live_updates"
+    private const val REMINDER_CHANNEL_ID = "pair_reminders"
     const val NOTIFICATION_ID = 1001
+    private const val REMINDER_NOTIFICATION_ID = 1002
     const val ACTION_TOGGLE_VIEW = "com.ekideno.pair.action.TOGGLE_NOTIFICATION_VIEW"
+    const val ACTION_REMIND = "com.ekideno.pair.action.REMIND"
 
     private const val REQUEST_TOGGLE = 7001
 
@@ -51,6 +58,15 @@ object ScheduleNotificationManager {
             description = "Текущая пара, перерывы и прогресс дня"
         }
         manager.createNotificationChannel(channel)
+
+        val reminderChannel = NotificationChannel(
+            REMINDER_CHANNEL_ID,
+            "Напоминания о парах",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Уведомление за 5 минут до начала пары"
+        }
+        manager.createNotificationChannel(reminderChannel)
     }
 
     fun hasPermission(context: Context): Boolean =
@@ -135,7 +151,7 @@ object ScheduleNotificationManager {
             title = "Перерыв",
             text = text,
             percent = (snapshot.breakProgress * 100).toInt().coerceIn(0, 100),
-            indeterminate = true,
+            indeterminate = false,
             endMillis = localMillis(start),
             criticalText = "до пары ${snapshot.minutesUntilNext} мин",
             actionLabel = trendActionLabel
@@ -151,40 +167,234 @@ object ScheduleNotificationManager {
         }
         val timeline = ScheduleManager.buildDayTimeline(dayLessons, now)
         val current = timeline.currentSegment() ?: return
-        data class CurrentSummary(val title: String, val text: String)
         val summary = when (current.kind) {
             TimelineSegmentKind.LESSON -> {
-                CurrentSummary(
-                    title = "Сегодня",
-                    text = listOfNotNull(
-                        current.lesson?.subject,
-                        current.lesson?.room?.let { "Ауд. $it" },
-                        "До конца ${clockFmt.format(current.end)}"
-                    ).joinToString(" · ")
-                )
+                val room = current.lesson?.room?.let { "· ауд. $it" }.orEmpty()
+                "${current.lesson?.subject.orEmpty()}$room · до ${clockFmt.format(current.end)}"
             }
-            TimelineSegmentKind.BREAK -> CurrentSummary(
-                title = "Сегодня",
-                text = "Перерыв · Следующая пара в ${clockFmt.format(current.end)}"
-            )
+            TimelineSegmentKind.BREAK -> "Перерыв · до ${clockFmt.format(current.end)}"
         }
 
-        val notification = buildNotification(
-            context = context,
-            title = summary.title,
-            text = summary.text,
-            percent = (timeline.progress() * 100).toInt().coerceIn(0, 100),
-            indeterminate = false,
-            endMillis = localMillis(timeline.end),
-            criticalText = "Сейчас ${clockFmt.format(now)}",
-            actionLabel = actionLabel,
-            contentViews = dayRemoteViews(context, dayLessons, now)
-        )
+        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            dayLiveNotification(context, timeline, summary, actionLabel, themePrimaryArgb(context))
+        } else {
+            val bar = dayBar(timeline)
+            dayNotification(
+                context = context,
+                text = bar,
+                bigText = "$bar\n$summary",
+                endMillis = localMillis(timeline.end),
+                actionLabel = actionLabel
+            )
+        }
         manager(context).notify(NOTIFICATION_ID, notification)
     }
 
+    /**
+     * Live-update day view (API 36+): a [Notification.ProgressStyle] bar made
+     * of equal lesson segments in the theme accent color. Every pair takes an
+     * identical share of the bar regardless of its real duration, so N lessons
+     * render exactly N equal sections (e.g. 5 pairs → five 20% segments).
+     * Breaks are not drawn at all. With [Notification.ProgressStyle.setStyledByProgress]
+     * the passed part renders at full height and the upcoming part is faded/thinner.
+     * Depending on [SegmentsStyle] the lesson blocks are either separated by plain
+     * gaps (GAPS) or by small square markers drawn as progress points (POINTS).
+     */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.BAKLAVA)
+    private fun dayLiveNotification(
+        context: Context,
+        timeline: DayTimeline,
+        summary: String,
+        actionLabel: String,
+        lessonColor: Int
+    ): Notification {
+        val lessons = timeline.segments.filter { segment ->
+            segment.kind == TimelineSegmentKind.LESSON && minutesBetween(segment.start, segment.end) > 0
+        }
+        if (lessons.isEmpty()) {
+            return dayNotification(
+                context = context,
+                text = summary,
+                bigText = summary,
+                endMillis = localMillis(timeline.end),
+                actionLabel = actionLabel
+            )
+        }
+
+        val unit = 100
+        val segments = lessons.map { Notification.ProgressStyle.Segment(unit).setColor(lessonColor) }
+        val max = lessons.size * unit
+        val now = lessonPosition(timeline, timeline.now, unit, lessons).coerceIn(0, max)
+
+        val style = Notification.ProgressStyle()
+            .setStyledByProgress(true)
+            .setProgress(now)
+            .setProgressTrackerIcon(
+                Icon.createWithResource(context, R.drawable.ic_notification_tracker)
+            )
+            .setProgressSegments(segments)
+        if (UserPrefs.segmentsStyle(context) == SegmentsStyle.POINTS && lessons.size > 1) {
+            val points = (1 until lessons.size).map { i ->
+                Notification.ProgressStyle.Point(i * unit).setColor(lessonColor)
+            }
+            style.setProgressPoints(points)
+        }
+
+        val extras = Bundle().apply {
+            putBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING, true)
+        }
+        return Notification.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Сегодня")
+            .setContentText(summary)
+            .setContentIntent(contentIntent(context))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setStyle(style)
+            .setWhen(localMillis(timeline.end))
+            .setShowWhen(false)
+            .setExtras(extras)
+            .setShortCriticalText("Сейчас ${clockFmt.format(timeline.now)}")
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(context, R.drawable.ic_notification),
+                    actionLabel,
+                    toggleIntent(context)
+                ).build()
+            )
+            .build()
+    }
+
+    private fun minutesBetween(from: LocalTime, to: LocalTime): Int =
+        Duration.between(from, to).toMinutes().coerceAtLeast(0).toInt()
+
+    /**
+     * Maps a clock time onto the normalized lesson scale (the same units the day
+     * segments use): inside a lesson it advances through that block, during a
+     * break it sits at the start of the next lesson.
+     */
+    private fun lessonPosition(
+        timeline: DayTimeline,
+        t: LocalTime,
+        unit: Int,
+        lessons: List<TimelineSegment>
+    ): Int {
+        var index = 0
+        for (segment in lessons) {
+            val len = minutesBetween(segment.start, segment.end)
+            when {
+                t.isBefore(segment.start) -> return (index * unit).coerceAtLeast(0)
+                t.isBefore(segment.end) -> {
+                    val within = (unit * minutesBetween(segment.start, t) / len).coerceIn(0, unit)
+                    return (index * unit + within).coerceAtLeast(0)
+                }
+                else -> index++
+            }
+        }
+        return (index * unit).coerceAtLeast(0)
+    }
+
+    /**
+     * Current theme primary — the exact color [androidx.compose.material3.MaterialTheme]
+     * renders, cached by [ThemeColorCache] on every composition. When the in-memory
+     * cache is empty (e.g. process freshly started by an alarm) the persisted color
+     * is restored from disk, so the notification keeps the real theme color —
+     * including the dynamic wallpaper palette — instead of silently falling back
+     * to the accent seed alone.
+     */
+    private fun themePrimaryArgb(context: Context): Int {
+        ThemeColorCache.current().takeIf { it != 0 }?.let { return it }
+        ThemeColorCache.persisted(context).takeIf { it != 0 }?.let { return it }
+        val prefs = (context.applicationContext as? ScheduleApplication)
+            ?.appearanceSettings
+            ?.let { settings ->
+                runCatching { runBlocking { settings.settings.first() } }.getOrNull()
+            }
+            ?: AppearancePrefs()
+        val uiMode = android.content.res.Resources.getSystem().configuration.uiMode
+        val dark = prefs.themeMode.resolveDark(
+            (uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        )
+        return if (dark) prefs.accentColor.darkArgb else prefs.accentColor.seedArgb
+    }
+
+    /**
+     * Whole-day bar as a single run of block characters: solid █ = lesson,
+     * shaded ░ = break. Works inside the plain notification text everywhere,
+     * no custom views needed.
+     */
+    private fun dayBar(timeline: DayTimeline): String {
+        val totalMs = Duration.between(timeline.start, timeline.end).toMillis()
+        if (totalMs <= 0) return ""
+        val cells = 32
+        val cellMs = totalMs.toDouble() / cells
+        val sb = StringBuilder(cells)
+        for (i in 0 until cells) {
+            val midMs = (cellMs * i + cellMs / 2).toLong()
+            val mid = timeline.start.plusNanos(midMs * 1_000_000L)
+            val isLesson = timeline.segments
+                .firstOrNull { !mid.isBefore(it.start) && mid.isBefore(it.end) }
+                ?.kind == TimelineSegmentKind.LESSON
+            sb.append(if (isLesson) "\u2588" else "\u2591")
+        }
+        return sb.toString()
+    }
+
+    /**
+     * The whole-day view is posted as a regular expandable notification on all
+     * API levels (the promoted live-update pill cannot show a bar with breaks).
+     */
+    private fun dayNotification(
+        context: Context,
+        text: String,
+        bigText: String,
+        endMillis: Long,
+        actionLabel: String
+    ): Notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setContentTitle("Сегодня")
+        .setContentText(text)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
+        .setContentIntent(contentIntent(context))
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
+        .setWhen(endMillis)
+        .setShowWhen(false)
+        .addAction(R.drawable.ic_notification, actionLabel, toggleIntent(context))
+        .build()
+
     fun cancel(context: Context) {
         manager(context).cancel(NOTIFICATION_ID)
+    }
+
+    fun showReminder(context: Context, lesson: Lesson) {
+        val room = lesson.room?.let { " · Ауд. $it" }.orEmpty()
+        val text = "${clockFmt.format(lesson.startTime)}–${clockFmt.format(lesson.endTime)}$room"
+
+        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            Notification.Builder(context, REMINDER_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("Пара через 5 минут: ${lesson.subject}")
+                .setContentText(text)
+                .setContentIntent(contentIntent(context))
+                .setAutoCancel(true)
+                .setWhen(localMillis(lesson.startTime))
+                .setShowWhen(false)
+                .setShortCriticalText("Через 5 мин")
+                .build()
+        } else {
+            NotificationCompat.Builder(context, REMINDER_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("Пара через 5 минут: ${lesson.subject}")
+                .setContentText(text)
+                .setContentIntent(contentIntent(context))
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setWhen(localMillis(lesson.startTime))
+                .setShowWhen(false)
+                .build()
+        }
+        manager(context).notify(REMINDER_NOTIFICATION_ID, notification)
     }
 
     /**
@@ -192,99 +402,6 @@ object ScheduleNotificationManager {
      * lesson blocks are candles, breaks are little squares, and a dark
      * capsule marks the current moment. Returns null when the day is empty.
      */
-    private fun dayRemoteViews(
-        context: Context,
-        dayLessons: List<Lesson>,
-        now: LocalTime
-    ): android.widget.RemoteViews? {
-        val timeline = ScheduleManager.buildDayTimeline(dayLessons, now)
-        if (timeline.segments.isEmpty()) return null
-        val bitmap = renderDayBitmap(context, timeline)
-        return android.widget.RemoteViews(context.packageName, R.layout.notification_day).apply {
-            setImageViewBitmap(R.id.day_timeline, bitmap)
-        }
-    }
-
-    private fun renderDayBitmap(context: Context, timeline: DayTimeline): Bitmap {
-        val density = context.resources.displayMetrics.density
-        val widthPx = (300f * density).toInt()
-        val trackHeight = (22f * density).toInt()
-        val padTop = (14f * density).toInt()
-        val padBottom = (14f * density).toInt()
-        val margin = (10f * density).toInt()
-        val heightPx = padTop + trackHeight + padBottom
-
-        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-
-        val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1F000000 }
-        val lessonFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF6750A4.toInt() }
-        val breakFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE6E0E9.toInt() }
-        val nowMark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF1D1B20.toInt()
-            style = Paint.Style.STROKE
-            strokeWidth = 2f * density
-        }
-
-        val left = margin.toFloat()
-        val right = (widthPx - margin).toFloat()
-        val top = padTop.toFloat()
-        val bottom = (padTop + trackHeight).toFloat()
-
-        val durationMs = Duration.between(timeline.start, timeline.end).toMillis().toFloat()
-        if (durationMs <= 0f) return bmp
-        val spanLeft = left + trackHeight * 0.9f
-        val spanRight = right - trackHeight * 0.9f
-
-        fun fracOf(t: LocalTime): Float {
-            val ms = Duration.between(timeline.start, t).toMillis().toFloat()
-            return (ms / durationMs).coerceIn(0f, 1f)
-        }
-        fun xAt(t: LocalTime): Float =
-            spanLeft + (spanRight - spanLeft) * fracOf(t)
-
-        canvas.drawRoundRect(RectF(left, top, right, bottom), trackHeight / 2f, trackHeight / 2f, track)
-
-        val inset = 3f * density
-        for (segment in timeline.segments) {
-            val x1 = xAt(segment.start)
-            val x2 = xAt(segment.end)
-            when (segment.kind) {
-                TimelineSegmentKind.LESSON -> {
-                    val minWidth = inset * 2f
-                    if (x2 - x1 >= minWidth) {
-                        canvas.drawRoundRect(
-                            RectF(x1, top + inset, x2, bottom - inset),
-                            trackHeight * 0.35f,
-                            trackHeight * 0.35f,
-                            lessonFill
-                        )
-                    }
-                }
-                TimelineSegmentKind.BREAK -> {
-                    val size = (8f * density).coerceAtMost((x2 - x1).coerceAtLeast(0f))
-                    val cx = (x1 + x2) / 2f
-                    val cy = (top + bottom) / 2f
-                    canvas.drawRoundRect(
-                        RectF(cx - size / 2f, cy - size / 2f, cx + size / 2f, cy + size / 2f),
-                        size * 0.2f,
-                        size * 0.2f,
-                        breakFill
-                    )
-                }
-            }
-        }
-
-        val nx = xAt(timeline.now)
-        canvas.drawRoundRect(
-            RectF(nx - 2f * density, top, nx + 2f * density, bottom),
-            2f * density,
-            2f * density,
-            nowMark
-        )
-        return bmp
-    }
-
     private fun buildNotification(
         context: Context,
         title: String,
@@ -293,57 +410,16 @@ object ScheduleNotificationManager {
         indeterminate: Boolean,
         endMillis: Long,
         criticalText: String?,
-        actionLabel: String,
-        contentViews: android.widget.RemoteViews? = null
+        actionLabel: String
     ): Notification {
-        val contentIntent = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val toggleIntent = PendingIntent.getBroadcast(
-            context,
-            REQUEST_TOGGLE,
-            Intent(context, ScheduleAlarmReceiver::class.java).apply {
-                action = ACTION_TOGGLE_VIEW
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-            if (contentViews != null) {
-                // Whole-day bar (with break squares): the promoted live-update pill
-                // is not expandable, so this view is posted as a regular ongoing
-                // notification whose expanded state shows the drawn timeline.
-                val builder = Notification.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle(title)
-                    .setContentText(text)
-                    .setContentIntent(contentIntent)
-                    .setOngoing(true)
-                    .setOnlyAlertOnce(true)
-                    .setStyle(Notification.DecoratedCustomViewStyle())
-                    .setCustomContentView(contentViews)
-                    .setCustomBigContentView(contentViews)
-                    .setWhen(endMillis)
-                    .setShowWhen(false)
-                if (criticalText != null) builder.setShortCriticalText(criticalText)
-                builder.addAction(
-                    Notification.Action.Builder(
-                        Icon.createWithResource(context, R.drawable.ic_notification),
-                        actionLabel,
-                        toggleIntent
-                    ).build()
-                )
-                return builder.build()
-            }
+            val accent = themePrimaryArgb(context)
+            val themedSegment = Notification.ProgressStyle.Segment(100).setColor(accent)
             val progressStyle = if (indeterminate) {
                 Notification.ProgressStyle()
                     .setStyledByProgress(true)
                     .setProgressIndeterminate(true)
+                    .setProgressSegments(listOf(themedSegment))
             } else {
                 Notification.ProgressStyle()
                     .setStyledByProgress(true)
@@ -351,6 +427,7 @@ object ScheduleNotificationManager {
                     .setProgressTrackerIcon(
                         Icon.createWithResource(context, R.drawable.ic_notification_tracker)
                     )
+                    .setProgressSegments(listOf(themedSegment))
             }
             val extras = Bundle().apply {
                 putBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING, true)
@@ -359,7 +436,7 @@ object ScheduleNotificationManager {
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(title)
                 .setContentText(text)
-                .setContentIntent(contentIntent)
+                .setContentIntent(contentIntent(context))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setStyle(progressStyle)
@@ -371,7 +448,7 @@ object ScheduleNotificationManager {
                 Notification.Action.Builder(
                     Icon.createWithResource(context, R.drawable.ic_notification),
                     actionLabel,
-                    toggleIntent
+                    toggleIntent(context)
                 ).build()
             )
             return builder.build()
@@ -380,22 +457,36 @@ object ScheduleNotificationManager {
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(title)
                 .setContentText(text)
-                .setContentIntent(contentIntent)
+                .setContentIntent(contentIntent(context))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setProgress(100, if (indeterminate) 0 else percent.coerceIn(0, 100), indeterminate)
                 .setWhen(endMillis)
                 .setShowWhen(false)
-                .addAction(R.drawable.ic_notification, actionLabel, toggleIntent)
-            if (contentViews != null) {
-                builder
-                    .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                    .setCustomContentView(contentViews)
-                    .setCustomBigContentView(contentViews)
-            }
+                .addAction(R.drawable.ic_notification, actionLabel, toggleIntent(context))
             return builder.build()
         }
     }
+
+    private fun contentIntent(context: Context): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    private fun toggleIntent(context: Context): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            REQUEST_TOGGLE,
+            Intent(context, ScheduleAlarmReceiver::class.java).apply {
+                action = ACTION_TOGGLE_VIEW
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
     private fun manager(context: Context): NotificationManager =
         context.getSystemService(NotificationManager::class.java)

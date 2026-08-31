@@ -7,6 +7,7 @@ import com.ekideno.pair.data.lesson.LessonRepository
 import com.ekideno.pair.data.model.Lesson
 import com.ekideno.pair.data.model.LessonType
 import com.ekideno.pair.data.model.WeekType
+import com.ekideno.pair.domain.PairSlots
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -21,7 +22,8 @@ data class LessonFormState(
     val start: String = "10:10",
     val end: String = "11:40",
     val type: LessonType = LessonType.LECTURE,
-    val weekType: WeekType = WeekType.EVERY
+    val weekType: WeekType = WeekType.EVERY,
+    val pairNumber: Int? = null
 ) {
     companion object {
         private val fmt = DateTimeFormatter.ofPattern("HH:mm")
@@ -37,7 +39,10 @@ data class LessonFormState(
         return !e.isBefore(s)
     }
 
-    fun isValid(): Boolean = subject.isNotBlank() && durationOk()
+    fun isValid(): Boolean {
+        if (subject.isBlank()) return false
+        return if (pairNumber != null) PairSlots.rangeFor(pairNumber) != null else durationOk()
+    }
 }
 
 class LessonEditViewModel(
@@ -72,14 +77,25 @@ class LessonEditViewModel(
         val s = _formState.value
         if (!s.isValid()) return
         val id = if (lessonId != 0L) lessonId else 0L
+        val startTime: LocalTime
+        val endTime: LocalTime
+        if (s.pairNumber != null) {
+            val slot = PairSlots.rangeFor(s.pairNumber)
+                ?: throw IllegalStateException("Invalid pair number ${s.pairNumber}")
+            startTime = slot.start
+            endTime = slot.end
+        } else {
+            startTime = LessonFormState.parse(s.start)!!
+            endTime = LessonFormState.parse(s.end)!!
+        }
         val lesson = Lesson(
             id = id,
             subject = s.subject.trim(),
             teacher = s.teacher.trim().ifBlank { null },
             room = s.room.trim().ifBlank { null },
             dayOfWeek = s.dayOfWeek,
-            startTime = LessonFormState.parse(s.start)!!,
-            endTime = LessonFormState.parse(s.end)!!,
+            startTime = startTime,
+            endTime = endTime,
             type = s.type,
             weekType = s.weekType
         )
@@ -105,7 +121,8 @@ class LessonEditViewModel(
         start = LessonFormState.format(startTime),
         end = LessonFormState.format(endTime),
         type = type,
-        weekType = weekType
+        weekType = weekType,
+        pairNumber = PairSlots.slotFor(startTime, endTime)
     )
 
     companion object {

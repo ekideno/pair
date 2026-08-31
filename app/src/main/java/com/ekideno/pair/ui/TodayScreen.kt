@@ -81,8 +81,15 @@ fun TodayScreen(
                         }
                     }
                     else -> {
-                        state.snapshot.nextLesson?.let { next ->
-                            item { NextLessonCard(next, upcoming = true) }
+                        if (state.snapshot.inBreak) {
+                            state.snapshot.nextLesson?.let { next ->
+                                item { BreakCard(next, state.snapshot) }
+                                item { NextLessonCard(next, upcoming = true) }
+                            }
+                        } else {
+                            state.snapshot.nextLesson?.let { next ->
+                                item { NextLessonCard(next, upcoming = true) }
+                            }
                         }
                     }
                 }
@@ -165,6 +172,44 @@ private fun CurrentLessonCard(lesson: Lesson, snapshot: LessonSnapshot) {
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "Осталось ${snapshot.minutesRemaining} мин",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun BreakCard(lesson: Lesson, snapshot: LessonSnapshot) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Перерыв",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(12.dp))
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                LessonProgressBar(
+                    progress = snapshot.breakProgress,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = "${(snapshot.breakProgress * 100).toInt()}%",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Осталось ${snapshot.minutesUntilNext} мин до пары в ${timeFmt.format(lesson.startTime)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

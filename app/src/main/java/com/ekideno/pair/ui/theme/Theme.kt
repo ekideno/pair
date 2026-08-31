@@ -1,33 +1,38 @@
 package com.ekideno.pair.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import com.ekideno.pair.data.prefs.AppearancePrefs
 
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF3F51B5),
-    onPrimary = Color.White,
-    secondary = Color(0xFF00BCD4),
-    tertiary = Color(0xFF4CAF50)
-)
+/** Dynamic color (Android 12+ wallpaper palette) is only available on API 31+. */
+fun dynamicColorSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFF9FA8DA),
-    onPrimary = Color(0xFF1A237E),
-    secondary = Color(0xFF80DEEA),
-    tertiary = Color(0xFF81C784)
-)
-
+/**
+ * Single theme entry point: reads the reactive [AppearancePrefs] and composes
+ * the whole app under a Material 3 [ColorScheme]. Called from the activity root,
+ * so any settings change recomposes everything below it.
+ */
 @Composable
 fun PairTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    appearance: AppearancePrefs,
     content: @Composable () -> Unit
 ) {
+    val darkTheme = appearance.themeMode.resolveDark(isSystemInDarkTheme())
+    val context = LocalContext.current
+    val colorScheme = if (appearance.dynamicColor && dynamicColorSupported()) {
+        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        accentColorScheme(appearance.accentColor, darkTheme)
+    }
+    ThemeColorCache.update(context, colorScheme.primary.toArgb())
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = colorScheme,
         content = content
     )
 }

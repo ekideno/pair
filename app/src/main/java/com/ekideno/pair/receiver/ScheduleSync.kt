@@ -8,6 +8,7 @@ import com.ekideno.pair.domain.ScheduleManager
 import com.ekideno.pair.liveupdate.ScheduleNotificationManager
 import com.ekideno.pair.ui.vibrateLessonEnd
 import com.ekideno.pair.ui.vibrateLessonStart
+import com.ekideno.pair.widget.PairWidgetUpdater
 import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 import java.time.LocalTime
@@ -30,6 +31,8 @@ object ScheduleSync {
 
         val dayLessons = ScheduleManager.lessonsForDay(lessons, today)
         val snapshot = ScheduleManager.snapshot(dayLessons, now)
+
+        PairWidgetUpdater.refresh(context)
 
         vibrateOnLessonTransitions(context, dayLessons, snapshot)
 

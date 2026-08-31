@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Pair</string>
+    <string name="widget_description_small">Текущая пара</string>
+    <string name="widget_description_large">Расписание на день</string>
 </resources>

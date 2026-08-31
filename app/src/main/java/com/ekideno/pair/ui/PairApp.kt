@@ -8,8 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.EaseInOutCubic
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,6 +56,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ekideno.pair.R
+import com.ekideno.pair.data.prefs.AppearancePrefs
+import com.ekideno.pair.data.prefs.AppearanceSettings
 import kotlinx.coroutines.launch
 
 private enum class Tab(val index: Int) {
@@ -71,7 +72,11 @@ private sealed interface AppScreen {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PairApp(viewModel: ScheduleViewModel = viewModel()) {
+fun PairApp(
+    viewModel: ScheduleViewModel = viewModel(),
+    appearance: AppearancePrefs,
+    appearanceSettings: AppearanceSettings
+) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -80,7 +85,6 @@ fun PairApp(viewModel: ScheduleViewModel = viewModel()) {
     var editSession by remember { mutableIntStateOf(0) }
 
     val pagerState = rememberPagerState(pageCount = { Tab.entries.size })
-    var currentTab by remember { mutableStateOf(Tab.TODAY) }
 
     fun openEditor(lessonId: Long, duplicateOf: Long = 0L) {
         editSession++
@@ -110,11 +114,6 @@ fun PairApp(viewModel: ScheduleViewModel = viewModel()) {
         }
     }
 
-    // Keep the selected tab in sync with the pager (swipe updates tab highlight)
-    LaunchedEffect(pagerState.currentPage) {
-        currentTab = Tab.entries.firstOrNull { it.index == pagerState.currentPage } ?: Tab.TODAY
-    }
-
     // Export JSON
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -139,15 +138,19 @@ fun PairApp(viewModel: ScheduleViewModel = viewModel()) {
     Box(Modifier.fillMaxSize()) {
         MainScaffold(
             viewModel = viewModel,
-            currentTab = currentTab,
             pagerState = pagerState,
             snackbarHostState = snackbarHostState,
             onSelectTab = { tab ->
-                scope.launch {
-                    pagerState.animateScrollToPage(
-                        page = tab.index,
-                        animationSpec = SpringSpec(stiffness = Spring.StiffnessMediumLow)
-                    )
+                if (pagerState.currentPage != tab.index) {
+                    scope.launch {
+                        pagerState.animateScrollToPage(
+                            page = tab.index,
+                            animationSpec = tween(
+                                durationMillis = 300,
+                                easing = EaseInOutCubic
+                            )
+                        )
+                    }
                 }
             },
             onAddLesson = { openEditor(0L) },
@@ -183,7 +186,9 @@ fun PairApp(viewModel: ScheduleViewModel = viewModel()) {
                 AppScreen.Settings -> SettingsScreen(
                     onBack = { screen = AppScreen.Main },
                     onExport = { exportLauncher.launch("schedule.json") },
-                    onImport = { importLauncher.launch(arrayOf("application/json", "text/*")) }
+                    onImport = { importLauncher.launch(arrayOf("application/json", "text/*")) },
+                    appearance = appearance,
+                    appearanceSettings = appearanceSettings
                 )
             }
         }
@@ -194,7 +199,6 @@ fun PairApp(viewModel: ScheduleViewModel = viewModel()) {
 @Composable
 private fun MainScaffold(
     viewModel: ScheduleViewModel,
-    currentTab: Tab,
     pagerState: androidx.compose.foundation.pager.PagerState,
     snackbarHostState: SnackbarHostState,
     onSelectTab: (Tab) -> Unit,
@@ -202,6 +206,7 @@ private fun MainScaffold(
     onOpenSettings: () -> Unit,
     onEditLesson: (Long) -> Unit
 ) {
+    val currentTab = Tab.entries.getOrNull(pagerState.currentPage) ?: Tab.TODAY
     val onHaptic = rememberHapticConfirm()
     val onHapticAdd = rememberHaptic(android.view.HapticFeedbackConstants.TOGGLE_ON)
     Scaffold(
@@ -247,7 +252,8 @@ private fun MainScaffold(
         Box(Modifier.padding(padding)) {
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.fillMaxWidth()
+                beyondViewportPageCount = 1,
+                modifier = Modifier.fillMaxSize()
             ) { page ->
                 when (Tab.entries[page]) {
                     Tab.TODAY -> TodayScreen(

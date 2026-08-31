@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ekideno.pair.data.model.Lesson
+import com.ekideno.pair.domain.PairSlots
 import java.time.format.DateTimeFormatter
 
 private val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
@@ -58,6 +60,7 @@ fun LessonRow(
     } else {
         modifier.fillMaxWidth()
     }
+    val pairNumber = PairSlots.slotFor(lesson.startTime, lesson.endTime)
     Row(
         modifier = rowModifier
             .alpha(dimAlpha)
@@ -69,7 +72,23 @@ fun LessonRow(
                 .width(3.dp)
                 .height(40.dp)
                 .background(accent, RoundedCornerShape(3.dp))
+                .padding(end = 10.dp)
         )
+        if (pairNumber != null) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .background(accent.copy(alpha = 0.16f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = pairNumber.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = accent
+                )
+            }
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -92,16 +111,23 @@ fun LessonRow(
                 )
             }
             val meta = listOfNotNull(
-                "${timeFmt.format(lesson.startTime)} – ${timeFmt.format(lesson.endTime)}",
                 lesson.room?.let { "Ауд. $it" },
                 lesson.teacher
             ).joinToString(" · ")
-            Text(
-                text = meta,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (meta.isNotEmpty()) {
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
+        Text(
+            text = "${timeFmt.format(lesson.startTime)}–${timeFmt.format(lesson.endTime)}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+            modifier = Modifier.padding(start = 8.dp)
+        )
         if (showPulse) {
             PulsingDot()
         }

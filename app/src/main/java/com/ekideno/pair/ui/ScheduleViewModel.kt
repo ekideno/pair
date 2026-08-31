@@ -1,6 +1,7 @@
 package com.ekideno.pair.ui
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ekideno.pair.data.json.ScheduleJsonCodec
 import com.ekideno.pair.data.lesson.LessonRepository
@@ -8,6 +9,7 @@ import com.ekideno.pair.data.model.Lesson
 import com.ekideno.pair.domain.LessonSnapshot
 import com.ekideno.pair.domain.ScheduleManager
 import com.ekideno.pair.domain.WeekHelper
+import com.ekideno.pair.widget.PairWidgetUpdater
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -26,7 +28,7 @@ data class ScheduleUiState(
     val upperWeek: Boolean = WeekHelper.isUpperWeek(LocalDate.now())
 )
 
-class ScheduleViewModel : ViewModel() {
+class ScheduleViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(ScheduleUiState())
     val uiState = _uiState.asStateFlow()
@@ -88,6 +90,7 @@ class ScheduleViewModel : ViewModel() {
             viewModelScope.launch {
                 LessonRepository.clear()
                 lessons.forEach { LessonRepository.insert(it) }
+                PairWidgetUpdater.refresh(getApplication())
                 _messages.emit("Импортировано пар: ${lessons.size}")
             }
             true
@@ -100,12 +103,14 @@ class ScheduleViewModel : ViewModel() {
     fun deleteLesson(lesson: Lesson) {
         viewModelScope.launch {
             LessonRepository.delete(lesson)
+            PairWidgetUpdater.refresh(getApplication())
         }
     }
 
     fun duplicateLesson(lesson: Lesson) {
         viewModelScope.launch {
             LessonRepository.insert(lesson.copy(id = 0))
+            PairWidgetUpdater.refresh(getApplication())
         }
     }
 

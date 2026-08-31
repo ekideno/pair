@@ -7,8 +7,11 @@ import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.node.DelegatableNode
+import com.ekideno.pair.data.prefs.AppearancePrefs
 import com.ekideno.pair.ui.PairApp
 import com.ekideno.pair.ui.theme.PairTheme
 
@@ -25,10 +28,12 @@ private object NoRipple : IndicationNodeFactory {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val appearanceSettings = (application as ScheduleApplication).appearanceSettings
         setContent {
-            PairTheme {
+            val appearance by appearanceSettings.settings.collectAsState(initial = AppearancePrefs())
+            PairTheme(appearance = appearance) {
                 CompositionLocalProvider(LocalIndication provides NoRipple) {
-                    PairApp()
+                    PairApp(appearance = appearance, appearanceSettings = appearanceSettings)
                 }
             }
         }

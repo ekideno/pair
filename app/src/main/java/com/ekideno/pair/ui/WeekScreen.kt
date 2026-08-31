@@ -62,7 +62,7 @@ fun WeekScreen(
     val weekOffset by viewModel.weekOffset.collectAsState()
 
     val monday = startOfWeek(LocalDate.now(), weekOffset)
-    val days = (0..6).map { monday.plusDays(it.toLong()) }
+    val days = (0..4).map { monday.plusDays(it.toLong()) }
     val today = LocalDate.now()
     val onHaptic = rememberHapticConfirm()
 
@@ -94,8 +94,8 @@ fun WeekScreen(
     val swipeThresholdPx = with(density) { 56.dp.toPx() }
     var dragAccum by remember { mutableFloatStateOf(0f) }
     fun switchDay(direction: Int) {
-        val base = days.indexOf(focusedDay).let { if (it in 0..6) it else days.indexOf(today) }
-        val target = (base + direction).coerceIn(0, 6)
+        val base = days.indexOf(focusedDay).let { if (it in 0..days.lastIndex) it else days.indexOf(today) }
+        val target = (base + direction).coerceIn(0, days.lastIndex)
         if (target != base) {
             onHaptic()
             focusedDay = days[target]

@@ -40,6 +40,30 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".widget.PairWidgetSmallReceiver"
+            android:exported="true"
+            android:label="@string/widget_description_small">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/pair_widget_info_small" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.PairWidgetLargeReceiver"
+            android:exported="true"
+            android:label="@string/widget_description_large">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/pair_widget_info_large" />
+        </receiver>
     </application>
 
 </manifest>
