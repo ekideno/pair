@@ -40,6 +40,10 @@ fun TodayScreen(
     val state by viewModel.uiState.collectAsState()
     val today = state.today
     val dayLessons = ScheduleManager.lessonsForDay(state.lessons, today)
+    val allFinished = dayLessons.isNotEmpty() && state.snapshot.state == LessonState.NEXT_LESSON
+
+    val tomorrow = today.plusDays(1)
+    val tomorrowLessons = ScheduleManager.lessonsForDay(state.lessons, tomorrow)
 
     val dateHeader = buildString {
         append(today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()).replaceFirstChar { it.uppercase() })
@@ -69,6 +73,34 @@ fun TodayScreen(
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            } else if (allFinished) {
+                item {
+                    FinishedCard()
+                }
+                if (tomorrowLessons.isNotEmpty()) {
+                    val tomorrowDate = buildString {
+                        append(tomorrow.dayOfMonth)
+                        append(" ")
+                        append(tomorrow.month.getDisplayName(TextStyle.FULL, Locale.getDefault()).lowercase(Locale.getDefault()))
+                    }
+                    item {
+                        Text(
+                            text = "Завтра, $tomorrowDate",
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    items(tomorrowLessons, key = { it.id }) { lesson ->
+                        LessonRow(
+                            lesson = lesson,
+                            accent = MaterialTheme.colorScheme.onSurfaceVariant,
+                            dimmed = true,
+                            showPulse = false,
+                            onClick = null
+                        )
+                    }
                 }
             } else {
                 when (state.snapshot.state) {
@@ -249,6 +281,27 @@ private fun NextLessonCard(lesson: Lesson, upcoming: Boolean = false) {
                 text = meta,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun FinishedCard() {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Все пары на сегодня закончились",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
             )
         }
     }

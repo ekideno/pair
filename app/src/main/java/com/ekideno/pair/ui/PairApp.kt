@@ -58,9 +58,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ekideno.pair.R
 import com.ekideno.pair.data.prefs.AppearancePrefs
 import com.ekideno.pair.data.prefs.AppearanceSettings
+import com.ekideno.pair.data.prefs.UiVariant
 import kotlinx.coroutines.launch
 
-private enum class Tab(val index: Int) {
+internal enum class Tab(val index: Int) {
     TODAY(0), WEEK(1)
 }
 
@@ -136,27 +137,40 @@ fun PairApp(
     }
 
     Box(Modifier.fillMaxSize()) {
-        MainScaffold(
-            viewModel = viewModel,
-            pagerState = pagerState,
-            snackbarHostState = snackbarHostState,
-            onSelectTab = { tab ->
-                if (pagerState.currentPage != tab.index) {
-                    scope.launch {
-                        pagerState.animateScrollToPage(
-                            page = tab.index,
-                            animationSpec = tween(
-                                durationMillis = 300,
-                                easing = EaseInOutCubic
-                            )
+        val selectTab: (Tab) -> Unit = { tab ->
+            if (pagerState.currentPage != tab.index) {
+                scope.launch {
+                    pagerState.animateScrollToPage(
+                        page = tab.index,
+                        animationSpec = tween(
+                            durationMillis = 300,
+                            easing = EaseInOutCubic
                         )
-                    }
+                    )
                 }
-            },
-            onAddLesson = { openEditor(0L) },
-            onOpenSettings = { screen = AppScreen.Settings },
-            onEditLesson = { id -> openEditor(id) }
-        )
+            }
+        }
+        if (appearance.uiVariant == UiVariant.MATERIAL3) {
+            M3MainScaffold(
+                viewModel = viewModel,
+                pagerState = pagerState,
+                snackbarHostState = snackbarHostState,
+                onSelectTab = selectTab,
+                onAddLesson = { openEditor(0L) },
+                onOpenSettings = { screen = AppScreen.Settings },
+                onEditLesson = { id -> openEditor(id) }
+            )
+        } else {
+            MainScaffold(
+                viewModel = viewModel,
+                pagerState = pagerState,
+                snackbarHostState = snackbarHostState,
+                onSelectTab = selectTab,
+                onAddLesson = { openEditor(0L) },
+                onOpenSettings = { screen = AppScreen.Settings },
+                onEditLesson = { id -> openEditor(id) }
+            )
+        }
 
         AnimatedContent(
             targetState = screen,

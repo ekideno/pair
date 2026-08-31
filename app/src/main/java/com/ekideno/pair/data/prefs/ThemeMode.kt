@@ -4,7 +4,8 @@ package com.ekideno.pair.data.prefs
 enum class ThemeMode(val label: String, val subtitle: String) {
     SYSTEM("Системная", "Следовать настройке Android"),
     LIGHT("Светлая", "Всегда светлое оформление"),
-    DARK("Тёмная", "Всегда тёмное оформление");
+    DARK("Тёмная", "Всегда тёмное оформление"),
+    AMOLED("AMOLED", "Чистый чёрный");
 
     /**
      * Resolves whether the UI should use a dark color scheme.
@@ -14,5 +15,6 @@ enum class ThemeMode(val label: String, val subtitle: String) {
         SYSTEM -> systemDark
         LIGHT -> false
         DARK -> true
+        AMOLED -> true
     }
 }

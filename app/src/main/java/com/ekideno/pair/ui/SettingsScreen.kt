@@ -62,6 +62,7 @@ import com.ekideno.pair.data.prefs.AppearanceSettings
 import com.ekideno.pair.data.prefs.LessonTimeMode
 import com.ekideno.pair.data.prefs.SegmentsStyle
 import com.ekideno.pair.data.prefs.ThemeMode
+import com.ekideno.pair.data.prefs.UiVariant
 import com.ekideno.pair.data.prefs.UserPrefs
 import com.ekideno.pair.receiver.ScheduleSync
 import com.ekideno.pair.ui.theme.dynamicColorSupported
@@ -88,6 +89,7 @@ fun SettingsScreen(
     var reminders by remember { mutableStateOf(UserPrefs.remindersEnabled(context)) }
     var timeMode by remember { mutableStateOf(UserPrefs.timeMode(context)) }
     var showResetDialog by remember { mutableStateOf(false) }
+    var showThemeDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -111,18 +113,14 @@ fun SettingsScreen(
             item { SectionHeader("Внешний вид") }
             item {
                 SettingsCard {
-                    ThemeMode.entries.forEachIndexed { index, mode ->
-                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        SettingsRadioRow(
-                            title = mode.label,
-                            subtitle = mode.subtitle,
-                            selected = mode == appearance.themeMode,
-                            onClick = {
-                                onHaptic()
-                                scope.launch { appearanceSettings.setThemeMode(mode) }
-                            }
-                        )
-                    }
+                    ThemeModeRow(
+                        label = "Тема оформления",
+                        current = appearance.themeMode.label,
+                        onClick = {
+                            onHaptic()
+                            showThemeDialog = true
+                        }
+                    )
                 }
             }
             item {
@@ -234,6 +232,24 @@ fun SettingsScreen(
                 }
             }
 
+            item { SectionHeader("Вариант интерфейса") }
+            item {
+                SettingsCard {
+                    UiVariant.entries.forEachIndexed { index, variant ->
+                        if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        SettingsRadioRow(
+                            title = variant.label,
+                            subtitle = variant.subtitle,
+                            selected = variant == appearance.uiVariant,
+                            onClick = {
+                                onHaptic()
+                                scope.launch { appearanceSettings.setUiVariant(variant) }
+                            }
+                        )
+                    }
+                }
+            }
+
             item { SectionHeader("Время пары") }
             item {
                 SettingsCard {
@@ -307,6 +323,36 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+
+        if (showThemeDialog) {
+            AlertDialog(
+                onDismissRequest = { showThemeDialog = false },
+                title = { Text("Тема оформления") },
+                text = {
+                    Column {
+                        ThemeMode.entries.forEachIndexed { index, mode ->
+                            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            SettingsRadioRow(
+                                title = mode.label,
+                                subtitle = mode.subtitle,
+                                selected = mode == appearance.themeMode,
+                                onClick = {
+                                    onHaptic()
+                                    scope.launch { appearanceSettings.setThemeMode(mode) }
+                                    showThemeDialog = false
+                                }
+                            )
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = { showThemeDialog = false }) {
+                        Text("Отмена")
+                    }
+                }
+            )
         }
 
         if (showResetDialog) {
@@ -482,6 +528,33 @@ private fun AccentColorSelector(
 /** Foreground color for the check mark, chosen for contrast with the seed itself. */
 private val AccentColor.accentForeground: Color
     get() = if (Color(seedArgb).luminance() > 0.5f) Color.Black else Color.White
+
+@Composable
+private fun ThemeModeRow(
+    label: String,
+    current: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Text(
+                text = current,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
 
 @Composable
 private fun SectionHeader(title: String) {
