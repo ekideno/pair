@@ -100,12 +100,6 @@ fun LessonRow(
                 )
             }
         }
-        Text(
-            text = "${timeFmt.format(lesson.startTime)}–${timeFmt.format(lesson.endTime)}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-            modifier = Modifier.padding(start = 8.dp)
-        )
         if (showPulse) {
             PulsingDot()
         }
