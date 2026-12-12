@@ -53,6 +53,7 @@ import com.ekideno.pair.data.lesson.LessonFileRepository
 import com.ekideno.pair.data.lesson.LessonRepository
 import com.ekideno.pair.data.model.Lesson
 import com.ekideno.pair.data.model.LessonFile
+import com.ekideno.pair.ui.theme.amoledCardBorder
 import kotlinx.coroutines.launch
 import java.io.File
 import java.time.DayOfWeek
@@ -187,7 +188,8 @@ private fun LessonHeaderCard(lesson: Lesson) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(16.dp),
+        border = amoledCardBorder()
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(

@@ -27,6 +27,7 @@ import com.ekideno.pair.data.model.Lesson
 import com.ekideno.pair.domain.LessonSnapshot
 import com.ekideno.pair.domain.LessonState
 import com.ekideno.pair.domain.ScheduleManager
+import com.ekideno.pair.ui.theme.amoledCardBorder
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -161,7 +162,8 @@ private fun CurrentLessonCard(lesson: Lesson, snapshot: LessonSnapshot, onClick:
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .clickable { onClick(lesson.id) },
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(16.dp),
+        border = amoledCardBorder()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -219,7 +221,8 @@ private fun BreakCard(lesson: Lesson, snapshot: LessonSnapshot, onClick: (Long) 
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .clickable { onClick(lesson.id) },
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(16.dp),
+        border = amoledCardBorder()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -259,6 +262,7 @@ private fun NextLessonCard(lesson: Lesson, upcoming: Boolean = false, onClick: (
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .then(if (onClick != null) Modifier.clickable { onClick(lesson.id) } else Modifier),
         shape = RoundedCornerShape(16.dp),
+        border = amoledCardBorder(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         )
@@ -296,6 +300,7 @@ private fun FinishedCard() {
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
         shape = RoundedCornerShape(16.dp),
+        border = amoledCardBorder(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
         )

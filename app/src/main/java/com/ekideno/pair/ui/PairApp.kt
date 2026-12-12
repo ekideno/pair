@@ -61,6 +61,8 @@ import com.ekideno.pair.R
 import com.ekideno.pair.data.prefs.AppearancePrefs
 import com.ekideno.pair.data.prefs.AppearanceSettings
 import com.ekideno.pair.data.prefs.UiVariant
+import com.ekideno.pair.ui.theme.amoledCardBorder
+import com.ekideno.pair.ui.theme.amoledOutline
 import kotlinx.coroutines.launch
 
 internal enum class Tab(val index: Int) {
@@ -308,6 +310,7 @@ private fun AppBottomBar(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 14.dp),
         shape = RoundedCornerShape(32.dp),
+        border = amoledCardBorder(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
@@ -359,6 +362,7 @@ private fun TabItem(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .background(containerColor)
+            .then(if (!selected) Modifier.amoledOutline(RoundedCornerShape(18.dp)) else Modifier)
             .clickable(
                 interactionSource = null,
                 indication = null,

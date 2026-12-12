@@ -42,6 +42,7 @@ import com.ekideno.pair.data.model.Lesson
 import com.ekideno.pair.domain.LessonSnapshot
 import com.ekideno.pair.domain.LessonState
 import com.ekideno.pair.domain.ScheduleManager
+import com.ekideno.pair.ui.theme.amoledCardBorder
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -160,6 +161,7 @@ private fun M3CurrentLessonCard(lesson: Lesson, snapshot: LessonSnapshot, onOpen
             .fillMaxWidth()
             .clickable { onOpenLesson(lesson.id) },
         shape = RoundedCornerShape(24.dp),
+        border = amoledCardBorder(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
         )
@@ -221,6 +223,7 @@ private fun M3BreakCard(lesson: Lesson, snapshot: LessonSnapshot, onOpenLesson: 
             .fillMaxWidth()
             .clickable { onOpenLesson(lesson.id) },
         shape = RoundedCornerShape(24.dp),
+        border = amoledCardBorder(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.tertiaryContainer
         )
@@ -262,6 +265,7 @@ private fun M3NextLessonCard(lesson: Lesson, upcoming: Boolean = false, onOpenLe
             .fillMaxWidth()
             .clickable { onOpenLesson(lesson.id) },
         shape = RoundedCornerShape(20.dp),
+        border = amoledCardBorder(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         )

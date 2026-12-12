@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.ekideno.pair.data.model.Lesson
 import com.ekideno.pair.domain.ScheduleManager
 import com.ekideno.pair.domain.WeekHelper
+import com.ekideno.pair.ui.theme.amoledOutline
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -314,6 +315,7 @@ private fun M3DayChip(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(container)
+            .then(if (!focused) Modifier.amoledOutline(RoundedCornerShape(16.dp)) else Modifier)
             .clickable(
                 interactionSource = null,
                 indication = null,

@@ -1,15 +1,48 @@
 package com.ekideno.pair.ui.theme
 
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.ekideno.pair.data.prefs.AppearancePrefs
 import com.ekideno.pair.data.prefs.ThemeMode
+
+/** True in the AMOLED theme, where every surface is pure black. */
+val LocalAmoledTheme = compositionLocalOf { false }
+
+/**
+ * Border for cards in the AMOLED theme: on pure-black surfaces a card's
+ * container cannot be told apart from the background, so it gets an outline
+ * in the divider color ([androidx.compose.material3.ColorScheme.outlineVariant],
+ * the same color as the lesson-list dividers). Null in other themes.
+ */
+@Composable
+fun amoledCardBorder(): BorderStroke? =
+    if (LocalAmoledTheme.current) {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    } else {
+        null
+    }
+
+/** [border] with the divider color in the AMOLED theme; untouched otherwise. */
+@Composable
+fun Modifier.amoledOutline(shape: Shape): Modifier =
+    if (LocalAmoledTheme.current) {
+        border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+    } else {
+        this
+    }
 
 /** Dynamic color (Android 12+ wallpaper palette) is only available on API 31+. */
 fun dynamicColorSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -43,8 +76,9 @@ fun PairTheme(
         accentColorScheme(appearance.accentColor, darkTheme, amoled = isAmoled)
     }
     ThemeColorCache.update(context, colorScheme.primary.toArgb())
-    MaterialTheme(
-        colorScheme = colorScheme,
-        content = content
-    )
+    MaterialTheme(colorScheme = colorScheme) {
+        CompositionLocalProvider(LocalAmoledTheme provides isAmoled) {
+            content()
+        }
+    }
 }

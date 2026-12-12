@@ -65,6 +65,7 @@ import com.ekideno.pair.data.prefs.ThemeMode
 import com.ekideno.pair.data.prefs.UiVariant
 import com.ekideno.pair.data.prefs.UserPrefs
 import com.ekideno.pair.receiver.ScheduleSync
+import com.ekideno.pair.ui.theme.amoledCardBorder
 import com.ekideno.pair.ui.theme.dynamicColorSupported
 import kotlinx.coroutines.launch
 import com.ekideno.pair.data.lesson.LessonRepository
@@ -573,7 +574,8 @@ private fun SettingsCard(content: @Composable () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        shape = MaterialTheme.shapes.large
+        shape = MaterialTheme.shapes.large,
+        border = amoledCardBorder()
     ) {
         Column(Modifier.fillMaxWidth()) {
             content()
