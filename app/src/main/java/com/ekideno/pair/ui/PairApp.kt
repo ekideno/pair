@@ -4,7 +4,6 @@ import android.Manifest
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -55,6 +54,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +70,7 @@ import com.ekideno.pair.data.prefs.AppearanceSettings
 import com.ekideno.pair.data.prefs.UiVariant
 import com.ekideno.pair.ui.theme.amoledCardBorder
 import com.ekideno.pair.ui.theme.amoledOutline
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
@@ -95,6 +96,13 @@ private const val LOGO_PEAK_SCALE = 1.12f
 
 /** Duration of the eased spin-up/spin-down phase (the spring settle follows it). */
 private const val LOGO_SPIN_DURATION_MS = 750
+
+/** Rotation angle where the barely-there buildup tick fires. */
+private const val LOGO_BUILDUP_DEGREES = 12f
+
+/** Rotation angles where the faint mid-spin ticks fire (evenly spread detents). */
+private const val LOGO_MID_TICK_1_DEGREES = 90f
+private const val LOGO_MID_TICK_2_DEGREES = 270f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -318,8 +326,10 @@ private fun MainScaffold(
  * premium tap animation shared by both scaffolds: a full 360° turn about its
  * center with smooth acceleration/deceleration, a barely-there spring
  * overshoot as it settles back upright, a subtle scale bump while it spins,
- * and a light haptic tick. Rapid repeat taps are ignored while it plays, and
- * nothing moves when the system animator duration scale is off.
+ * and a graded haptic choreography synced to the motion (contact tick,
+ * spin-up and mid-turn ticks, soft click on landing — see
+ * [rememberLogoHapticPulse]). Rapid repeat taps are ignored while it plays,
+ * and nothing moves when the system animator duration scale is off.
  */
 @Composable
 internal fun AnimatedTopBarLogo() {
@@ -327,7 +337,7 @@ internal fun AnimatedTopBarLogo() {
     val scale = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val haptic = rememberHaptic(HapticFeedbackConstants.KEYBOARD_TAP)
+    val logoPulse = rememberLogoHapticPulse()
     var isAnimating by remember { mutableStateOf(false) }
 
     // Invisible touch target around the tiny glyph. The glyph itself keeps
@@ -342,7 +352,10 @@ internal fun AnimatedTopBarLogo() {
                 enabled = !isAnimating,
                 onClick = {
                     if (!isAnimating) {
-                        haptic()
+                        // Contact tick, synced with the scale bump starting
+                        // below; the rest of the sequence only plays with
+                        // the motion itself.
+                        logoPulse(LogoHapticPulse.Press)
                         val animationsEnabled = Settings.Global.getFloat(
                             context.contentResolver,
                             Settings.Global.ANIMATOR_DURATION_SCALE,
@@ -353,7 +366,7 @@ internal fun AnimatedTopBarLogo() {
                             scope.launch {
                                 try {
                                     coroutineScope {
-                                        launch {
+                                        val spinJob = async {
                                             // Spin: eased up to speed and back
                                             // down, landing just past upright...
                                             rotation.animateTo(
@@ -374,7 +387,7 @@ internal fun AnimatedTopBarLogo() {
                                                 )
                                             )
                                         }
-                                        launch {
+                                        val scaleJob = async {
                                             scale.animateTo(
                                                 targetValue = LOGO_PEAK_SCALE,
                                                 animationSpec = spring(
@@ -392,6 +405,39 @@ internal fun AnimatedTopBarLogo() {
                                                 )
                                             )
                                         }
+                                        // Mid-spin ticks fired by the rotation
+                                        // itself as it crosses each detent, so
+                                        // they stay glued to the visual motion.
+                                        val tickJob = launch {
+                                            var buildupFired = false
+                                            var midTicksFired = 0
+                                            snapshotFlow { rotation.value }.collect { angle ->
+                                                when {
+                                                    !buildupFired &&
+                                                        angle >= LOGO_BUILDUP_DEGREES -> {
+                                                        buildupFired = true
+                                                        logoPulse(LogoHapticPulse.Buildup)
+                                                    }
+                                                    midTicksFired == 0 &&
+                                                        angle >= LOGO_MID_TICK_1_DEGREES -> {
+                                                        midTicksFired = 1
+                                                        logoPulse(LogoHapticPulse.MidSpin)
+                                                    }
+                                                    midTicksFired == 1 &&
+                                                        angle >= LOGO_MID_TICK_2_DEGREES -> {
+                                                        midTicksFired = 2
+                                                        logoPulse(LogoHapticPulse.MidSpin)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        spinJob.await()
+                                        // Spring has settled the logo upright:
+                                        // the soft landing click, then stop
+                                        // watching for detents.
+                                        logoPulse(LogoHapticPulse.Settled)
+                                        tickJob.cancel()
+                                        scaleJob.await()
                                     }
                                     // 360° is 0°: reset so the next tap replays
                                     // from upright and the rest state is exact.
