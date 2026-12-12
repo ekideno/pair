@@ -1,7 +1,6 @@
 package com.ekideno.pair.ui
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material.icons.Icons
@@ -23,9 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
-import com.ekideno.pair.R
 
 /**
  * Material 3 flavor of the main scaffold: a standard [NavigationBar] bottom
@@ -51,14 +47,7 @@ internal fun M3MainScaffold(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_logo),
-                        contentDescription = "Pair",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(width = 15.dp, height = 23.dp)
-                    )
-                },
+                title = { AnimatedTopBarLogo() },
                 actions = {
                     if (currentTab == Tab.WEEK) {
                         IconButton(onClick = {

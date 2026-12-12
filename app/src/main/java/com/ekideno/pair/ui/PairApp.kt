@@ -3,12 +3,16 @@ package com.ekideno.pair.ui
 import android.Manifest
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInOutCubic
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,6 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
@@ -53,6 +58,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -63,6 +70,7 @@ import com.ekideno.pair.data.prefs.AppearanceSettings
 import com.ekideno.pair.data.prefs.UiVariant
 import com.ekideno.pair.ui.theme.amoledCardBorder
 import com.ekideno.pair.ui.theme.amoledOutline
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 internal enum class Tab(val index: Int) {
@@ -75,6 +83,18 @@ private sealed interface AppScreen {
     data class Edit(val lessonId: Long, val duplicateOf: Long = 0L, val session: Int = 0) : AppScreen
     data object Settings : AppScreen
 }
+
+/** One full turn of the top-bar logo, in degrees. */
+private const val LOGO_FULL_TURN_DEGREES = 360f
+
+/** How far past upright the spin carries the logo before the spring settles it back. */
+private const val LOGO_OVERSHOOT_DEGREES = 8f
+
+/** Peak scale while the logo spins; it springs back to exactly 1. */
+private const val LOGO_PEAK_SCALE = 1.12f
+
+/** Duration of the eased spin-up/spin-down phase (the spring settle follows it). */
+private const val LOGO_SPIN_DURATION_MS = 750
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -242,14 +262,7 @@ private fun MainScaffold(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_logo),
-                        contentDescription = "Pair",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(width = 15.dp, height = 23.dp)
-                    )
-                },
+                title = { AnimatedTopBarLogo() },
                 actions = {
                     if (currentTab == Tab.WEEK) {
                         IconButton(onClick = {
@@ -297,6 +310,117 @@ private fun MainScaffold(
                 }
             }
         }
+    }
+}
+
+/**
+ * The existing top-bar logo (`R.drawable.ic_logo`, unchanged size/tint) with a
+ * premium tap animation shared by both scaffolds: a full 360° turn about its
+ * center with smooth acceleration/deceleration, a barely-there spring
+ * overshoot as it settles back upright, a subtle scale bump while it spins,
+ * and a light haptic tick. Rapid repeat taps are ignored while it plays, and
+ * nothing moves when the system animator duration scale is off.
+ */
+@Composable
+internal fun AnimatedTopBarLogo() {
+    val rotation = remember { Animatable(0f) }
+    val scale = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val haptic = rememberHaptic(HapticFeedbackConstants.KEYBOARD_TAP)
+    var isAnimating by remember { mutableStateOf(false) }
+
+    // Invisible touch target around the tiny glyph. The glyph itself keeps
+    // its original top-bar position (start of the title slot, vertically
+    // centered: (48-23)/2 below the box top), so the bar looks unchanged.
+    Box(
+        modifier = Modifier
+            .size(width = 44.dp, height = 48.dp)
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                enabled = !isAnimating,
+                onClick = {
+                    if (!isAnimating) {
+                        haptic()
+                        val animationsEnabled = Settings.Global.getFloat(
+                            context.contentResolver,
+                            Settings.Global.ANIMATOR_DURATION_SCALE,
+                            1f
+                        ) > 0f
+                        if (animationsEnabled) {
+                            isAnimating = true
+                            scope.launch {
+                                try {
+                                    coroutineScope {
+                                        launch {
+                                            // Spin: eased up to speed and back
+                                            // down, landing just past upright...
+                                            rotation.animateTo(
+                                                targetValue = LOGO_FULL_TURN_DEGREES + LOGO_OVERSHOOT_DEGREES,
+                                                animationSpec = tween(
+                                                    durationMillis = LOGO_SPIN_DURATION_MS,
+                                                    easing = EaseInOutCubic
+                                                )
+                                            )
+                                            // ...then a soft spring settles the
+                                            // overshoot back to exactly one turn.
+                                            rotation.animateTo(
+                                                targetValue = LOGO_FULL_TURN_DEGREES,
+                                                animationSpec = spring(
+                                                    dampingRatio = 0.65f,
+                                                    stiffness = 220f,
+                                                    visibilityThreshold = 0.5f
+                                                )
+                                            )
+                                        }
+                                        launch {
+                                            scale.animateTo(
+                                                targetValue = LOGO_PEAK_SCALE,
+                                                animationSpec = spring(
+                                                    dampingRatio = 0.75f,
+                                                    stiffness = 280f,
+                                                    visibilityThreshold = 0.01f
+                                                )
+                                            )
+                                            scale.animateTo(
+                                                targetValue = 1f,
+                                                animationSpec = spring(
+                                                    dampingRatio = 0.85f,
+                                                    stiffness = 220f,
+                                                    visibilityThreshold = 0.01f
+                                                )
+                                            )
+                                        }
+                                    }
+                                    // 360° is 0°: reset so the next tap replays
+                                    // from upright and the rest state is exact.
+                                    rotation.snapTo(0f)
+                                    scale.snapTo(1f)
+                                } finally {
+                                    isAnimating = false
+                                }
+                            }
+                        }
+                    }
+                }
+            )
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_logo),
+            contentDescription = "Pair",
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset(y = 12.5.dp)
+                .size(width = 15.dp, height = 23.dp)
+                .graphicsLayer {
+                    rotationZ = rotation.value
+                    scaleX = scale.value
+                    scaleY = scale.value
+                    transformOrigin = TransformOrigin.Center
+                }
+        )
     }
 }
 
