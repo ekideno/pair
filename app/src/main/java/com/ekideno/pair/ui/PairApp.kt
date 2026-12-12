@@ -89,7 +89,7 @@ private sealed interface AppScreen {
 private const val LOGO_FULL_TURN_DEGREES = 360f
 
 /** How far past upright the spin carries the logo before the spring settles it back. */
-private const val LOGO_OVERSHOOT_DEGREES = 14f
+private const val LOGO_OVERSHOOT_DEGREES = 30f
 
 /** Peak scale while the logo spins; it springs back to exactly 1. */
 private const val LOGO_PEAK_SCALE = 1.12f
