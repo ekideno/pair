@@ -344,7 +344,7 @@ private fun DayButton(
 ) {
     val container by animateColorAsState(
         targetValue = when {
-            focused -> MaterialTheme.colorScheme.secondaryContainer
+            focused -> MaterialTheme.colorScheme.primary
             isToday -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
             else -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f)
         },
@@ -352,7 +352,7 @@ private fun DayButton(
     )
     val accent by animateColorAsState(
         targetValue = when {
-            focused -> MaterialTheme.colorScheme.onSecondaryContainer
+            focused -> MaterialTheme.colorScheme.onPrimary
             isToday -> MaterialTheme.colorScheme.primary
             else -> MaterialTheme.colorScheme.onSurface
         },

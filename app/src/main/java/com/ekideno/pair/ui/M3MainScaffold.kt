@@ -121,7 +121,9 @@ private fun M3BottomBar(
             icon = { Icon(Icons.Filled.Today, contentDescription = null) },
             label = { Text("Сегодня") },
             colors = NavigationBarItemDefaults.colors(
-                indicatorColor = MaterialTheme.colorScheme.secondaryContainer
+                indicatorColor = MaterialTheme.colorScheme.primary,
+                selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                selectedTextColor = MaterialTheme.colorScheme.onPrimary
             )
         )
         NavigationBarItem(
@@ -130,7 +132,9 @@ private fun M3BottomBar(
             icon = { Icon(Icons.Filled.CalendarMonth, contentDescription = null) },
             label = { Text("Неделя") },
             colors = NavigationBarItemDefaults.colors(
-                indicatorColor = MaterialTheme.colorScheme.secondaryContainer
+                indicatorColor = MaterialTheme.colorScheme.primary,
+                selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                selectedTextColor = MaterialTheme.colorScheme.onPrimary
             )
         )
     }

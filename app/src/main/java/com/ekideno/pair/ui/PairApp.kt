@@ -35,12 +35,14 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -341,10 +343,17 @@ private fun TabItem(
     modifier: Modifier = Modifier,
     icon: @Composable () -> Unit
 ) {
+    // Selected tab paints with primary itself — the same color as the
+    // top-bar logo — with onPrimary content on top of it.
     val containerColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer
+        targetValue = if (selected) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.surfaceContainerHigh,
         label = "tabContainer"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary
+        else LocalContentColor.current,
+        label = "tabContent"
     )
     Box(
         modifier = modifier
@@ -358,7 +367,9 @@ private fun TabItem(
             .padding(vertical = 16.dp),
         contentAlignment = Alignment.Center
     ) {
-        icon()
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            icon()
+        }
     }
 }
 

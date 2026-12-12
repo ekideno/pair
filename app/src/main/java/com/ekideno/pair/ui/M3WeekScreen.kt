@@ -296,7 +296,7 @@ private fun M3DayChip(
 ) {
     val container by animateColorAsState(
         targetValue = when {
-            focused -> MaterialTheme.colorScheme.primaryContainer
+            focused -> MaterialTheme.colorScheme.primary
             isToday -> MaterialTheme.colorScheme.secondaryContainer
             else -> MaterialTheme.colorScheme.surfaceContainerHigh
         },
@@ -304,7 +304,7 @@ private fun M3DayChip(
     )
     val content by animateColorAsState(
         targetValue = when {
-            focused -> MaterialTheme.colorScheme.onPrimaryContainer
+            focused -> MaterialTheme.colorScheme.onPrimary
             isToday -> MaterialTheme.colorScheme.onSecondaryContainer
             else -> MaterialTheme.colorScheme.onSurface
         },
