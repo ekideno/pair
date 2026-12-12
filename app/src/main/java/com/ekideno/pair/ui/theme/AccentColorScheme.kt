@@ -12,7 +12,10 @@ import com.ekideno.pair.data.prefs.ThemeMode
  * primary but also the container/secondary roles derived from it. Those roles
  * paint the selection highlights (bottom bar indicator, day chips), so leaving
  * them at the Material baseline would keep those highlights fixed whatever
- * accent the user picks. Everything else uses the Material baseline scheme.
+ * accent the user picks. The derived roles are muted (desaturated) versions
+ * of the seed so the highlights harmonize with the desaturated baseline
+ * roles instead of standing out as fully saturated. Everything else uses
+ * the Material baseline scheme.
  */
 fun accentColorScheme(accent: AccentColor, darkTheme: Boolean, amoled: Boolean = false): ColorScheme {
     val effectiveDark = darkTheme || amoled
@@ -23,17 +26,22 @@ fun accentColorScheme(accent: AccentColor, darkTheme: Boolean, amoled: Boolean =
     val onPrimaryContainer: Color
     val secondaryContainer: Color
     val onSecondaryContainer: Color
+    // Muted variants of the vivid seed for the container roles; the
+    // secondary-derived one is muted further, matching how the baseline
+    // secondaryContainer sits next to primaryContainer.
+    val mutedSeed = seed.desaturated(0.50f)
+    val mutedSecondarySeed = seed.desaturated(0.65f)
     if (effectiveDark) {
-        onPrimary = seed.toward(Color.Black, 0.65f)
-        primaryContainer = seed.toward(Color.Black, 0.40f)
-        secondaryContainer = seed.toward(Color.Black, 0.55f)
-        onPrimaryContainer = primary.toward(Color.White, 0.25f)
+        onPrimary = mutedSeed.toward(Color.Black, 0.65f)
+        primaryContainer = mutedSeed.toward(Color.Black, 0.40f)
+        secondaryContainer = mutedSecondarySeed.toward(Color.Black, 0.55f)
+        onPrimaryContainer = primary.desaturated(0.50f).toward(Color.White, 0.25f)
         onSecondaryContainer = onPrimaryContainer
     } else {
         onPrimary = Color.White
-        primaryContainer = seed.toward(Color.White, 0.70f)
-        secondaryContainer = seed.toward(Color.White, 0.80f)
-        onPrimaryContainer = seed.toward(Color.Black, 0.45f)
+        primaryContainer = mutedSeed.toward(Color.White, 0.70f)
+        secondaryContainer = mutedSecondarySeed.toward(Color.White, 0.80f)
+        onPrimaryContainer = mutedSeed.toward(Color.Black, 0.45f)
         onSecondaryContainer = onPrimaryContainer
     }
     val scheme = if (effectiveDark) {
@@ -73,6 +81,12 @@ fun accentColorScheme(accent: AccentColor, darkTheme: Boolean, amoled: Boolean =
     } else {
         scheme
     }
+}
+
+/** Blends this color toward its same-luminance gray by [fraction] (0 = this color, 1 = gray). */
+private fun Color.desaturated(fraction: Float): Color {
+    val gray = red * 0.2126f + green * 0.7152f + blue * 0.0722f
+    return toward(Color(gray, gray, gray), fraction)
 }
 
 /** Blends this color toward [target] by [fraction] (0 = this color, 1 = [target]). */
