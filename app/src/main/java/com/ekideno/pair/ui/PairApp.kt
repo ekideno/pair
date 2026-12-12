@@ -89,7 +89,7 @@ private sealed interface AppScreen {
 private const val LOGO_FULL_TURN_DEGREES = 360f
 
 /** How far past upright the spin carries the logo before the spring settles it back. */
-private const val LOGO_OVERSHOOT_DEGREES = 8f
+private const val LOGO_OVERSHOOT_DEGREES = 14f
 
 /** Peak scale while the logo spins; it springs back to exactly 1. */
 private const val LOGO_PEAK_SCALE = 1.12f
@@ -326,8 +326,8 @@ private fun MainScaffold(
  * premium tap animation shared by both scaffolds: a full 360° turn about its
  * center with smooth acceleration/deceleration, a barely-there spring
  * overshoot as it settles back upright, a subtle scale bump while it spins,
- * and a graded haptic choreography synced to the motion (contact tick,
- * spin-up and mid-turn ticks, soft click on landing — see
+ * and a graded haptic choreography synced to the motion (a contact tick on
+ * press and again on landing, faint spin-up/mid-turn ticks in between — see
  * [rememberLogoHapticPulse]). Rapid repeat taps are ignored while it plays,
  * and nothing moves when the system animator duration scale is off.
  */
@@ -433,8 +433,8 @@ internal fun AnimatedTopBarLogo() {
                                         }
                                         spinJob.await()
                                         // Spring has settled the logo upright:
-                                        // the soft landing click, then stop
-                                        // watching for detents.
+                                        // the landing tick (same as the press
+                                        // tick), then stop watching for detents.
                                         logoPulse(LogoHapticPulse.Settled)
                                         tickJob.cancel()
                                         scaleJob.await()

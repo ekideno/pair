@@ -47,8 +47,8 @@ internal enum class LogoHapticPulse { Press, Buildup, MidSpin, Settled }
  * Graded haptic pulses that accompany the top-bar logo spin, one per visual
  * stage of the animation: [LogoHapticPulse.Press] is the minimal contact tick
  * as the scale bump starts, [LogoHapticPulse.Buildup]/[LogoHapticPulse.MidSpin]
- * are barely-there ticks while the logo gathers speed and turns, and
- * [LogoHapticPulse.Settled] is a slightly firmer soft click as the logo lands
+ * are faint ticks while the logo gathers speed and turns, and
+ * [LogoHapticPulse.Settled] repeats the same contact tick as the logo lands
  * back upright. On API 31+ supported devices the pulses are vibration
  * primitives scaled per stage; otherwise they fall back to view haptic
  * constants of matching strength. Nothing plays when the in-app haptics
@@ -73,10 +73,10 @@ internal fun rememberLogoHapticPulse(): (LogoHapticPulse) -> Unit {
                     playLogoPulseWithPrimitive(vibrator, pulse)
                 if (!played) {
                     val fallback = when (pulse) {
-                        LogoHapticPulse.Press -> HapticFeedbackConstants.KEYBOARD_TAP
+                        LogoHapticPulse.Press, LogoHapticPulse.Settled ->
+                            HapticFeedbackConstants.CONTEXT_CLICK
                         LogoHapticPulse.Buildup, LogoHapticPulse.MidSpin ->
-                            HapticFeedbackConstants.TEXT_HANDLE_MOVE
-                        LogoHapticPulse.Settled -> HapticFeedbackConstants.CONTEXT_CLICK
+                            HapticFeedbackConstants.KEYBOARD_TAP
                     }
                     view.performHapticFeedback(fallback)
                 }
@@ -92,16 +92,11 @@ internal fun rememberLogoHapticPulse(): (LogoHapticPulse) -> Unit {
  */
 private fun playLogoPulseWithPrimitive(vibrator: Vibrator, pulse: LogoHapticPulse): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
-    val primitive = when (pulse) {
-        LogoHapticPulse.Press, LogoHapticPulse.Buildup, LogoHapticPulse.MidSpin ->
-            VibrationEffect.Composition.PRIMITIVE_TICK
-        LogoHapticPulse.Settled -> VibrationEffect.Composition.PRIMITIVE_CLICK
-    }
+    val primitive = VibrationEffect.Composition.PRIMITIVE_TICK
     val scale = when (pulse) {
-        LogoHapticPulse.Press -> 0.35f
-        LogoHapticPulse.Buildup -> 0.18f
-        LogoHapticPulse.MidSpin -> 0.12f
-        LogoHapticPulse.Settled -> 0.5f
+        LogoHapticPulse.Press, LogoHapticPulse.Settled -> 0.35f
+        LogoHapticPulse.Buildup -> 0.24f
+        LogoHapticPulse.MidSpin -> 0.18f
     }
     if (!vibrator.areAllPrimitivesSupported(primitive)) return false
     val effect = VibrationEffect.startComposition()
