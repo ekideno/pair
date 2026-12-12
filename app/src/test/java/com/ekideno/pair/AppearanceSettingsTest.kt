@@ -47,6 +47,37 @@ class AppearanceSettingsTest {
     }
 
     @Test
+    fun `container roles follow the accent color`() {
+        // Selection highlights (bottom bar, day chips) paint with the
+        // container/secondary roles, so they must change with the accent.
+        listOf(false, true).forEach { dark ->
+            val primaries = AccentColor.entries.map { accentColorScheme(it, darkTheme = dark).primaryContainer }
+            val secondaries = AccentColor.entries.map { accentColorScheme(it, darkTheme = dark).secondaryContainer }
+            primaries.forEach { color ->
+                assertEquals("primaryContainer duplicated (dark=$dark)", 1, primaries.count { it == color })
+            }
+            secondaries.forEach { color ->
+                assertEquals("secondaryContainer duplicated (dark=$dark)", 1, secondaries.count { it == color })
+            }
+        }
+        AccentColor.entries.forEach { accent ->
+            val light = accentColorScheme(accent, darkTheme = false)
+            val dark = accentColorScheme(accent, darkTheme = true)
+            assertNotEquals("primaryContainer light/dark for $accent", light.primaryContainer, dark.primaryContainer)
+            assertNotEquals("secondaryContainer light/dark for $accent", light.secondaryContainer, dark.secondaryContainer)
+            assertNotEquals("onSecondaryContainer light/dark for $accent", light.onSecondaryContainer, dark.onSecondaryContainer)
+            assertNotEquals("secondaryContainer vs primary for $accent", light.secondaryContainer, light.primary)
+            assertNotEquals("secondaryContainer vs primary for $accent", dark.secondaryContainer, dark.primary)
+        }
+        val secondaries = AccentColor.entries.map {
+            accentColorScheme(it, darkTheme = true, amoled = true).secondaryContainer
+        }
+        secondaries.forEach { color ->
+            assertEquals("amoled secondaryContainer duplicated", 1, secondaries.count { it == color })
+        }
+    }
+
+    @Test
     fun `scheme exposes all Material 3 roles`() {
         AccentColor.entries.forEach { accent ->
             listOf(false, true).forEach { dark ->

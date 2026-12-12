@@ -168,4 +168,14 @@ class ScheduleManagerTest {
         // The week containing September 1 2026 is the upper week.
         assertTrue(com.ekideno.pair.domain.WeekHelper.isUpperWeek(java.time.LocalDate.of(2026, 9, 1)))
     }
+
+    @Test
+    fun `weeks alternate from the first week of september`() {
+        // Sep 1 2026 is a Tuesday in the upper week (Mon Aug 31); each
+        // following week flips upper/lower.
+        assertTrue(com.ekideno.pair.domain.WeekHelper.isUpperWeek(java.time.LocalDate.of(2026, 9, 1)))
+        org.junit.Assert.assertFalse(com.ekideno.pair.domain.WeekHelper.isUpperWeek(java.time.LocalDate.of(2026, 9, 8)))
+        assertTrue(com.ekideno.pair.domain.WeekHelper.isUpperWeek(java.time.LocalDate.of(2026, 9, 15)))
+        org.junit.Assert.assertFalse(com.ekideno.pair.domain.WeekHelper.isUpperWeek(java.time.LocalDate.of(2026, 9, 22)))
+    }
 }

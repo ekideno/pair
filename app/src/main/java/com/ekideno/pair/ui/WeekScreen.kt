@@ -87,7 +87,9 @@ fun WeekScreen(
         }
     }
 
-    val upper = WeekHelper.isUpperWeek(today)
+    // Label follows the displayed week (monday), not today, so paging to the
+    // previous/next week flips upper/lower together with the lessons shown.
+    val upper = WeekHelper.isUpperWeek(monday)
 
     // Horizontal swipe switches the focused day (alternative to tapping the chips).
     val density = LocalDensity.current

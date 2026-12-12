@@ -67,7 +67,9 @@ fun M3WeekScreen(
 
     var focusedDay by remember { mutableStateOf<LocalDate?>(null) }
 
-    val upper = WeekHelper.isUpperWeek(today)
+    // Label follows the displayed week (monday), not today, so paging to the
+    // previous/next week flips upper/lower together with the lessons shown.
+    val upper = WeekHelper.isUpperWeek(monday)
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Day chips
