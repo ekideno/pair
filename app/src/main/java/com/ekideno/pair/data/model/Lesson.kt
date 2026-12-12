@@ -7,7 +7,7 @@ import java.time.LocalTime
 enum class LessonType(val label: String) {
     LECTURE("Лекция"),
     PRACTICE("Практика"),
-    LAB("Лабораторная"),
+    LAB("Л/р"),
     SEMINAR("Семинар"),
     OTHER("Другое")
 }

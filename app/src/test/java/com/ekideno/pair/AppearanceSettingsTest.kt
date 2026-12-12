@@ -16,6 +16,16 @@ class AppearanceSettingsTest {
         assertEquals(false, ThemeMode.SYSTEM.resolveDark(systemDark = false))
         assertEquals(false, ThemeMode.LIGHT.resolveDark(systemDark = true))
         assertEquals(true, ThemeMode.DARK.resolveDark(systemDark = false))
+        assertEquals(true, ThemeMode.AMOLED.resolveDark(systemDark = false))
+    }
+
+    @Test
+    fun `amoled scheme uses black background and surface`() {
+        AccentColor.entries.forEach { accent ->
+            val scheme = accentColorScheme(accent, darkTheme = true, amoled = true)
+            assertEquals("background for $accent", androidx.compose.ui.graphics.Color.Black, scheme.background)
+            assertEquals("surface for $accent", androidx.compose.ui.graphics.Color.Black, scheme.surface)
+        }
     }
 
     @Test

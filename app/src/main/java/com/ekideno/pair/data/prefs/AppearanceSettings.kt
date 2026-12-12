@@ -12,7 +12,8 @@ import kotlinx.coroutines.flow.map
 data class AppearancePrefs(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accentColor: AccentColor = AccentColor.BLUE,
-    val dynamicColor: Boolean = false
+    val dynamicColor: Boolean = false,
+    val uiVariant: UiVariant = UiVariant.CLASSIC
 )
 
 private val Context.appearanceDataStore by preferencesDataStore(name = "appearance_settings")
@@ -29,6 +30,7 @@ class AppearanceSettings(context: Context) {
     private val themeModeKey = stringPreferencesKey("theme_mode")
     private val accentColorKey = stringPreferencesKey("accent_color")
     private val dynamicColorKey = booleanPreferencesKey("dynamic_color")
+    private val uiVariantKey = stringPreferencesKey("ui_variant")
 
     val settings: Flow<AppearancePrefs> = appContext.appearanceDataStore.data.map { prefs ->
         AppearancePrefs(
@@ -38,7 +40,10 @@ class AppearanceSettings(context: Context) {
             accentColor = prefs[accentColorKey]
                 ?.let { name -> AccentColor.entries.firstOrNull { it.name == name } }
                 ?: AccentColor.BLUE,
-            dynamicColor = prefs[dynamicColorKey] ?: false
+            dynamicColor = prefs[dynamicColorKey] ?: false,
+            uiVariant = prefs[uiVariantKey]
+                ?.let { name -> UiVariant.entries.firstOrNull { it.name == name } }
+                ?: UiVariant.CLASSIC
         )
     }
 
@@ -52,5 +57,9 @@ class AppearanceSettings(context: Context) {
 
     suspend fun setDynamicColor(enabled: Boolean) {
         appContext.appearanceDataStore.edit { it[dynamicColorKey] = enabled }
+    }
+
+    suspend fun setUiVariant(variant: UiVariant) {
+        appContext.appearanceDataStore.edit { it[uiVariantKey] = variant.name }
     }
 }
