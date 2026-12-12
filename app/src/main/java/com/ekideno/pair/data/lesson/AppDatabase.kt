@@ -7,6 +7,7 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.ekideno.pair.data.model.Lesson
+import com.ekideno.pair.data.model.LessonFile
 import com.ekideno.pair.data.model.LessonType
 import com.ekideno.pair.data.model.WeekType
 import java.time.LocalTime
@@ -40,12 +41,29 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS lesson_files (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "subject TEXT NOT NULL, " +
+                "fileName TEXT NOT NULL, " +
+                "storedName TEXT NOT NULL, " +
+                "mimeType TEXT, " +
+                "sizeBytes INTEGER NOT NULL, " +
+                "addedAt INTEGER NOT NULL)"
+        )
+    }
+}
+
 @Database(
-    entities = [Lesson::class],
-    version = 2,
+    entities = [Lesson::class, LessonFile::class],
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun lessonDao(): LessonDao
+
+    abstract fun lessonFileDao(): LessonFileDao
 }

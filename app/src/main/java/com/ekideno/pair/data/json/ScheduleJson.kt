@@ -3,7 +3,6 @@ package com.ekideno.pair.data.json
 import com.ekideno.pair.data.model.Lesson
 import com.ekideno.pair.data.model.LessonType
 import com.ekideno.pair.data.model.WeekType
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -22,9 +21,19 @@ data class LessonDto(
 )
 
 @Serializable
+data class LessonFileDto(
+    val subject: String,
+    val fileName: String,
+    val mimeType: String? = null,
+    val sizeBytes: Long = 0,
+    val data: String = ""
+)
+
+@Serializable
 data class ScheduleExport(
-    val version: Int = 1,
-    val lessons: List<LessonDto> = emptyList()
+    val version: Int = 2,
+    val lessons: List<LessonDto> = emptyList(),
+    val files: List<LessonFileDto> = emptyList()
 )
 
 object ScheduleJsonCodec {
@@ -51,6 +60,25 @@ object ScheduleJsonCodec {
         return json.encodeToString(ScheduleExport(lessons = dtos))
     }
 
+    fun encodeFiles(files: List<LessonFileDto>): String =
+        json.encodeToString(ScheduleExport(files = files))
+
+    fun toJson(lessons: List<Lesson>, files: List<LessonFileDto>): String {
+        val dtos = lessons.map { lesson ->
+            LessonDto(
+                subject = lesson.subject,
+                teacher = lesson.teacher,
+                room = lesson.room,
+                dayOfWeek = lesson.dayOfWeek,
+                start = lesson.startTime.toString(),
+                end = lesson.endTime.toString(),
+                weekType = lesson.weekType.name,
+                type = lesson.type.name
+            )
+        }
+        return json.encodeToString(ScheduleExport(lessons = dtos, files = files))
+    }
+
     fun fromJson(raw: String): List<Lesson> {
         val export = json.decodeFromString<ScheduleExport>(raw)
         return export.lessons.map { dto ->
@@ -65,5 +93,10 @@ object ScheduleJsonCodec {
                 weekType = WeekType.entries.firstOrNull { it.name == dto.weekType } ?: WeekType.EVERY
             )
         }
+    }
+
+    fun fromJsonFiles(raw: String): List<LessonFileDto> {
+        val export = json.decodeFromString<ScheduleExport>(raw)
+        return export.files
     }
 }

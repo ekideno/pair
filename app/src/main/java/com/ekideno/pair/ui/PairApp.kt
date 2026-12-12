@@ -66,6 +66,7 @@ private enum class Tab(val index: Int) {
 
 private sealed interface AppScreen {
     data object Main : AppScreen
+    data class Detail(val lessonId: Long) : AppScreen
     data class Edit(val lessonId: Long, val duplicateOf: Long = 0L, val session: Int = 0) : AppScreen
     data object Settings : AppScreen
 }
@@ -155,7 +156,8 @@ fun PairApp(
             },
             onAddLesson = { openEditor(0L) },
             onOpenSettings = { screen = AppScreen.Settings },
-            onEditLesson = { id -> openEditor(id) }
+            onEditLesson = { id -> openEditor(id) },
+            onOpenLesson = { id -> screen = AppScreen.Detail(id) }
         )
 
         AnimatedContent(
@@ -168,6 +170,14 @@ fun PairApp(
         ) { target ->
             when (target) {
                 AppScreen.Main -> Box(Modifier.fillMaxSize())
+
+                is AppScreen.Detail -> {
+                    LessonScreen(
+                        lessonId = target.lessonId,
+                        onBack = { screen = AppScreen.Main },
+                        onEdit = { id -> openEditor(id) }
+                    )
+                }
 
                 is AppScreen.Edit -> {
                     val editViewModel = viewModel<LessonEditViewModel>(
@@ -204,7 +214,8 @@ private fun MainScaffold(
     onSelectTab: (Tab) -> Unit,
     onAddLesson: () -> Unit,
     onOpenSettings: () -> Unit,
-    onEditLesson: (Long) -> Unit
+    onEditLesson: (Long) -> Unit,
+    onOpenLesson: (Long) -> Unit
 ) {
     val currentTab = Tab.entries.getOrNull(pagerState.currentPage) ?: Tab.TODAY
     val onHaptic = rememberHapticConfirm()
@@ -257,11 +268,12 @@ private fun MainScaffold(
             ) { page ->
                 when (Tab.entries[page]) {
                     Tab.TODAY -> TodayScreen(
-                        viewModel = viewModel
+                        viewModel = viewModel,
+                        onOpenLesson = onOpenLesson
                     )
                     Tab.WEEK -> WeekScreen(
                         viewModel = viewModel,
-                        onEditLesson = onEditLesson
+                        onOpenLesson = onOpenLesson
                     )
                 }
             }

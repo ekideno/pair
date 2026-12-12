@@ -9,7 +9,8 @@ object LessonRepository {
 
     private const val DB_NAME = "pair.db"
 
-    private lateinit var database: AppDatabase
+    lateinit var database: AppDatabase
+        private set
 
     fun init(context: Context) {
         if (!::database.isInitialized) {
@@ -18,7 +19,7 @@ object LessonRepository {
                 AppDatabase::class.java,
                 DB_NAME
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
         }
     }

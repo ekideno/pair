@@ -56,7 +56,7 @@ import java.util.Locale
 @Composable
 fun WeekScreen(
     viewModel: ScheduleViewModel,
-    onEditLesson: (Long) -> Unit
+    onOpenLesson: (Long) -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val weekOffset by viewModel.weekOffset.collectAsState()
@@ -118,7 +118,7 @@ fun WeekScreen(
                         days = days,
                         weekDays = weekDays,
                         today = today,
-                        onEditLesson = onEditLesson
+                        onOpenLesson = onOpenLesson
                     )
                 } else {
                     val dayIndex = days.indexOf(focused)
@@ -126,7 +126,7 @@ fun WeekScreen(
                         day = focused,
                         lessons = weekDays.getOrElse(dayIndex) { emptyList() },
                         today = today,
-                        onEditLesson = onEditLesson
+                        onOpenLesson = onOpenLesson
                     )
                 }
             }
@@ -225,7 +225,7 @@ private fun FullWeekList(
     days: List<LocalDate>,
     weekDays: List<List<Lesson>>,
     today: LocalDate,
-    onEditLesson: (Long) -> Unit
+    onOpenLesson: (Long) -> Unit
 ) {
     val listState = rememberLazyListState()
     LazyColumn(
@@ -249,7 +249,7 @@ private fun FullWeekList(
                 items(dayLessons, key = { "lesson-${it.id}" }) { lesson ->
                     LessonRow(
                         lesson = lesson,
-                        onClick = { onEditLesson(lesson.id) }
+                        onClick = { onOpenLesson(lesson.id) }
                     )
                 }
             }
@@ -262,7 +262,7 @@ private fun SingleDayList(
     day: LocalDate,
     lessons: List<Lesson>,
     today: LocalDate,
-    onEditLesson: (Long) -> Unit
+    onOpenLesson: (Long) -> Unit
 ) {
     LazyColumn(contentPadding = PaddingValues(bottom = 8.dp)) {
         item(key = "day") {
@@ -281,7 +281,7 @@ private fun SingleDayList(
             items(lessons, key = { "lesson-${it.id}" }) { lesson ->
                 LessonRow(
                     lesson = lesson,
-                    onClick = { onEditLesson(lesson.id) }
+                    onClick = { onOpenLesson(lesson.id) }
                 )
             }
         }

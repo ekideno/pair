@@ -1,5 +1,6 @@
 package com.ekideno.pair.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -35,11 +36,16 @@ private val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
 fun TodayScreen(
-    viewModel: ScheduleViewModel
+    viewModel: ScheduleViewModel,
+    onOpenLesson: (Long) -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val today = state.today
     val dayLessons = ScheduleManager.lessonsForDay(state.lessons, today)
+    val allFinished = dayLessons.isNotEmpty() && state.snapshot.state == LessonState.NEXT_LESSON
+
+    val tomorrow = today.plusDays(1)
+    val tomorrowLessons = ScheduleManager.lessonsForDay(state.lessons, tomorrow)
 
     val dateHeader = buildString {
         append(today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()).replaceFirstChar { it.uppercase() })
@@ -70,25 +76,51 @@ fun TodayScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            } else if (allFinished) {
+                item { FinishedCard() }
+                if (tomorrowLessons.isNotEmpty()) {
+                    val tomorrowDate = buildString {
+                        append(tomorrow.dayOfMonth)
+                        append(" ")
+                        append(tomorrow.month.getDisplayName(TextStyle.FULL, Locale.getDefault()).lowercase(Locale.getDefault()))
+                    }
+                    item {
+                        Text(
+                            text = "Завтра, $tomorrowDate",
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    items(tomorrowLessons, key = { it.id }) { lesson ->
+                        LessonRow(
+                            lesson = lesson,
+                            accent = MaterialTheme.colorScheme.onSurfaceVariant,
+                            dimmed = true,
+                            showPulse = false,
+                            onClick = { onOpenLesson(lesson.id) }
+                        )
+                    }
+                }
             } else {
                 when (state.snapshot.state) {
                     LessonState.CURRENT_LESSON -> {
                         state.snapshot.currentLesson?.let { lesson ->
-                            item { CurrentLessonCard(lesson, state.snapshot) }
+                            item { CurrentLessonCard(lesson, state.snapshot, onOpenLesson) }
                         }
                         state.snapshot.nextLesson?.let { next ->
-                            item { NextLessonCard(next) }
+                            item { NextLessonCard(next, onClick = onOpenLesson) }
                         }
                     }
                     else -> {
                         if (state.snapshot.inBreak) {
                             state.snapshot.nextLesson?.let { next ->
-                                item { BreakCard(next, state.snapshot) }
-                                item { NextLessonCard(next, upcoming = true) }
+                                item { BreakCard(next, state.snapshot, onOpenLesson) }
+                                item { NextLessonCard(next, upcoming = true, onClick = onOpenLesson) }
                             }
                         } else {
                             state.snapshot.nextLesson?.let { next ->
-                                item { NextLessonCard(next, upcoming = true) }
+                                item { NextLessonCard(next, upcoming = true, onClick = onOpenLesson) }
                             }
                         }
                     }
@@ -111,7 +143,7 @@ fun TodayScreen(
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                         dimmed = !current,
                         showPulse = current,
-                        onClick = null
+                        onClick = { onOpenLesson(lesson.id) }
                     )
                 }
             }
@@ -123,11 +155,12 @@ private fun isCurrent(s: LessonSnapshot, lesson: Lesson): Boolean =
     s.state == LessonState.CURRENT_LESSON && s.currentLesson?.id == lesson.id
 
 @Composable
-private fun CurrentLessonCard(lesson: Lesson, snapshot: LessonSnapshot) {
+private fun CurrentLessonCard(lesson: Lesson, snapshot: LessonSnapshot, onClick: (Long) -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clickable { onClick(lesson.id) },
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -180,11 +213,12 @@ private fun CurrentLessonCard(lesson: Lesson, snapshot: LessonSnapshot) {
 }
 
 @Composable
-private fun BreakCard(lesson: Lesson, snapshot: LessonSnapshot) {
+private fun BreakCard(lesson: Lesson, snapshot: LessonSnapshot, onClick: (Long) -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clickable { onClick(lesson.id) },
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -218,11 +252,12 @@ private fun BreakCard(lesson: Lesson, snapshot: LessonSnapshot) {
 }
 
 @Composable
-private fun NextLessonCard(lesson: Lesson, upcoming: Boolean = false) {
+private fun NextLessonCard(lesson: Lesson, upcoming: Boolean = false, onClick: ((Long) -> Unit)? = null) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .then(if (onClick != null) Modifier.clickable { onClick(lesson.id) } else Modifier),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
@@ -249,6 +284,27 @@ private fun NextLessonCard(lesson: Lesson, upcoming: Boolean = false) {
                 text = meta,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun FinishedCard() {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "Все пары на сегодня закончились",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
             )
         }
     }

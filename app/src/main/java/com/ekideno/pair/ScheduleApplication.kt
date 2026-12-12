@@ -1,6 +1,7 @@
 package com.ekideno.pair
 
 import android.app.Application
+import com.ekideno.pair.data.lesson.LessonFileRepository
 import com.ekideno.pair.data.lesson.LessonRepository
 import com.ekideno.pair.data.prefs.AppearanceSettings
 import com.ekideno.pair.liveupdate.ScheduleNotificationManager
@@ -19,6 +20,7 @@ class ScheduleApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         LessonRepository.init(this)
+        LessonFileRepository.init(this)
         ScheduleNotificationManager.ensureChannel(this)
         appScope.launch {
             ScheduleAlarmScheduler.sync(this@ScheduleApplication)
