@@ -95,8 +95,8 @@ private fun playLogoPulseWithPrimitive(vibrator: Vibrator, pulse: LogoHapticPuls
     val primitive = VibrationEffect.Composition.PRIMITIVE_TICK
     val scale = when (pulse) {
         LogoHapticPulse.Press, LogoHapticPulse.Settled -> 0.35f
-        LogoHapticPulse.Buildup -> 0.24f
-        LogoHapticPulse.MidSpin -> 0.18f
+        LogoHapticPulse.Buildup -> 0.22f
+        LogoHapticPulse.MidSpin -> 0.16f
     }
     if (!vibrator.areAllPrimitivesSupported(primitive)) return false
     val effect = VibrationEffect.startComposition()
